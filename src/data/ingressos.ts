@@ -1,6 +1,7 @@
 // Royals Tickets · dados do checkout de cada evento (/eventos/<slug>/checkout). Valores em CENTAVOS.
 // Estrutura do modelo aprovado (D:\CLIENTES BRANDSQUADS\Royals Tickets\Checkout): ingressos por setor com inteira e meia,
-// lote com contagem, taxa de serviço, limite por pedido, Pix e cartão processados pelo Pagar.me.
+// lote com contagem, taxa de serviço, limite por pedido, Pix e cartão processados pelo Asaas (28/11/2026: o processador
+// escolhido foi o Asaas; a venda real com Asaas está em src/data/tickets.ts e /<evento>/checkout).
 // Regra: nada inventado. Lote com contagem, depoimentos e "compras recentes" só entram com dado real (vazio = oculto).
 // Enquanto `vendasAbertas` for false, o checkout é uma PRÉVIA (pedido do Humberto, 16/10: "só mostrar pros sócios"):
 // fora do Google, sem link no site, e o "Pagar" avisa que a venda pelo site abre em breve e leva ao `linkExterno`.

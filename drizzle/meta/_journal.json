@@ -29,6 +29,13 @@
       "when": 1795739460034,
       "tag": "0003_series_recorrentes",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795907511217,
+      "tag": "0004_tickets_asaas",
+      "breakpoints": true
     }
   ]
 }

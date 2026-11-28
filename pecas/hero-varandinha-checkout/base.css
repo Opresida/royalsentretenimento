@@ -1,0 +1,32 @@
+/* Topo do checkout da Varandinha (Royals Tickets), recomposto da capa APROVADA "CAPA-FINAL-Varandinha-06-12"
+   (fonte: Anuncio 06-12/fonte-capa/capa-final.html). Mesmas peças, cores e fonte (Manrope); sem o botão (o CTA é da página).
+   As imagens vêm da pasta do cliente (D:\CLIENTES BRANDSQUADS\Royals Entretenimento\Varandinha\Anuncio 06-12\fonte-capa). */
+:root{--creme:#F6EDDF;--sol:#FFB25B}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{overflow:hidden;background:#120c07;font-family:Manrope,sans-serif}
+.p{position:absolute;inset:0;overflow:hidden}
+.fundo{position:absolute;background-image:url("file:///D:/CLIENTES%20BRANDSQUADS/Royals%20Entretenimento/Varandinha/Anuncio%2006-12/fonte-capa/fundo-var-c.jpg");background-size:100% 100%}
+.fundo.esp{transform:scaleX(-1)}
+.glow{position:absolute;border-radius:50%;background:radial-gradient(circle,rgba(255,180,90,.55),rgba(255,130,40,.18) 45%,rgba(255,120,30,0) 70%);mix-blend-mode:screen}
+.placa{position:absolute;transform-origin:top center;width:300px;padding:14px 0 12px;text-align:center;background:#16110c;border:2px solid rgba(255,190,110,.55);border-radius:10px;color:var(--creme);box-shadow:0 0 30px rgba(255,150,60,.35)}
+.placa b{display:block;font-size:34px;font-weight:800;letter-spacing:.04em;line-height:1}
+.placa span{display:block;font-size:14px;font-weight:700;letter-spacing:.3em;margin-top:6px;color:#f3d6b4}
+.placa img{height:30px;margin-top:8px}
+.art{position:absolute;-webkit-mask-image:linear-gradient(0deg,transparent 0,#000 24%);mask-image:linear-gradient(0deg,transparent 0,#000 24%);filter:saturate(1.05) drop-shadow(0 0 22px rgba(255,150,60,.45)) drop-shadow(0 26px 40px rgba(0,0,0,.55))}
+.quente{position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,140,50,.10),rgba(255,120,40,0) 60%);mix-blend-mode:soft-light}
+.topo img{height:44px;display:block}
+.topo div{font-weight:800;letter-spacing:.5em;font-size:16px;color:#f6e3c8;margin-top:8px}
+.faixa{display:inline-block;transform:rotate(-2deg);padding:10px 38px 12px;background:linear-gradient(90deg,rgba(150,52,20,0),#a8461c 9%,#b9501f 50%,#a8461c 91%,rgba(150,52,20,0));color:#fff;white-space:nowrap;font-weight:800}
+.faixa .d{font-size:58px;letter-spacing:-.02em;vertical-align:middle}
+.faixa .m{font-size:34px;margin-left:6px;vertical-align:middle;color:#ffd7a8}
+.faixa .s{font-size:30px;margin-left:16px;letter-spacing:.08em;vertical-align:middle;font-weight:700}
+.marca img{display:block;filter:drop-shadow(0 6px 22px rgba(0,0,0,.6))}
+.tag{font-weight:800;letter-spacing:.42em;font-size:24px;color:var(--sol)}
+.line{display:flex;align-items:center;gap:36px;color:var(--creme)}
+.line img{height:96px}
+.line .x{font-size:30px;font-weight:700;color:var(--sol)}
+.line .rm{font-weight:800;font-size:55px;line-height:.86;letter-spacing:-.01em;text-align:left}
+.rot{font-size:16px;letter-spacing:.45em;color:var(--sol);font-weight:800}
+.after{color:var(--creme);font-weight:800;font-size:34px}
+.after span{font-size:18px;letter-spacing:.45em;color:var(--sol);margin-right:14px}
+.end{color:#fff;font-weight:800;letter-spacing:.22em;font-size:26px}

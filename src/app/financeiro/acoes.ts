@@ -144,6 +144,7 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
     [anterior] = await db.select().from(finLancamentos).where(eq(finLancamentos.id, id)).limit(1);
     if (!anterior) return { erro: 'Lançamento não encontrado.' };
     if (anterior.origem === 'fechamento') return { erro: 'Este lançamento foi criado pelo fechamento de um evento.' };
+    if (anterior.origem === 'royals_tickets') return { erro: 'Este lançamento é automático (vendas da Royals Tickets) e se atualiza sozinho.' };
     if (anterior.eventoId && !(await eventoAberto(anterior.eventoId))) return { erro: 'Este evento está fechado. Reabra para editar.' };
   }
 
@@ -181,6 +182,7 @@ export async function excluirLancamento(f: FormData) {
   if (!l) redirect('/financeiro');
   if (l.eventoId && !(await eventoAberto(l.eventoId))) redirect(`/financeiro/eventos/${l.eventoId}?erro=fechado`);
   if (l.origem === 'fechamento') redirect('/financeiro');
+  if (l.origem === 'royals_tickets') redirect(`/financeiro/eventos/${l.eventoId}?aba=ingressos`);
   await db.delete(finLancamentos).where(eq(finLancamentos.id, id));
   await apagarComprovanteSeSolto(l.comprovanteId);
   await registrar(admin, l.eventoId, 'lancamento_excluido', { id, descricao: l.descricao, valor: reais(l.valor), tipo: l.tipo });

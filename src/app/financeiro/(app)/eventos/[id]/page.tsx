@@ -12,15 +12,18 @@ import { ContaFechamento, linhasPagar, QuantoPagar } from '@/components/financei
 import { fontesDoEvento, STATUS_EVENTO } from '@/lib/financeiro/calculo';
 import { lerEvento, lerSerieCurta, pessoasConhecidas, sociosDaRoyals } from '@/lib/financeiro/dados';
 import { dataLonga, pct, reais } from '@/lib/financeiro/dinheiro';
+import { AbaIngressos } from '@/components/financeiro/AbaIngressos';
+import { painelIngressos, sincronizarFinanceiro } from '@/lib/tickets/financeiro';
+import { expirarVencidos } from '@/lib/tickets/pedidos';
 
-type Aba = 'resumo' | 'custos' | 'receitas' | 'socios' | 'fechamento';
-const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
+type Aba = 'resumo' | 'custos' | 'receitas' | 'ingressos' | 'socios' | 'fechamento';
+const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['ingressos', 'Ingressos'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
 
 const ACOES: Record<string, string> = {
   evento_criado: 'criou o evento', evento_editado: 'editou o evento', lancamento_criado: 'lançou', lancamento_editado: 'alterou',
   lancamento_excluido: 'excluiu', socio_criado: 'adicionou o sócio', socio_editado: 'alterou o sócio', socio_excluido: 'removeu o sócio',
   link_revogar: 'revogou o link de', link_novo: 'gerou link novo para', link_reativar: 'reativou o link de', evento_fechado: 'fechou o evento',
-  evento_reaberto: 'reabriu o evento', edicao_criada: 'criou a edição', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
+  evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
 };
 
 function detalheTxt(d: unknown): string {
@@ -42,6 +45,12 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const { id } = await params;
   const sp = await searchParams;
+  // aba Ingressos: solta reservas vencidas e recalcula os lançamentos automáticos ANTES de ler o evento
+  const painel = sp.aba === 'ingressos' ? await (async () => {
+    const p0 = await painelIngressos(Number(id));
+    for (const v of p0.vendas) { await expirarVencidos(v.tk.id, 20).catch(() => {}); await sincronizarFinanceiro(v.tk.id).catch(() => {}); }
+    return p0.vendas.length ? painelIngressos(Number(id)) : p0;
+  })() : null;
   const d = await lerEvento(Number(id));
   if (!d) notFound();
   const { ev, lancs, socios, historico, conta: c } = d;
@@ -71,7 +80,7 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
             <h1 className="fin-titulo">{ev.nome}</h1>
             <span className={`fin-selo fin-selo--${ev.status}`}>{STATUS_EVENTO[ev.status]}</span>
           </div>
-          <p className="fin-sub">{[ev.data && dataLonga(ev.data), ev.local].filter(Boolean).join(' · ')}{ev.data || ev.local ? ' · ' : ''}<AoVivo em={agora()} intervalo={30000} /></p>
+          <p className="fin-sub">{[ev.data && dataLonga(ev.data), ev.local].filter(Boolean).join(' · ')}{ev.data || ev.local ? ' · ' : ''}<AoVivo em={agora()} intervalo={aba === 'ingressos' ? 10000 : 30000} /></p>
         </div>
         <div className="fin-cab__acoes">
           <Link className="botao botao--secundario botao--sm" href={`/financeiro/eventos/${ev.id}/editar`}>Editar</Link>
@@ -136,6 +145,8 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
           {temSocios ? <p className="fin-sub" style={{ fontSize: 12, marginTop: 14 }}>O olho mostra se os sócios veem o comprovante. Toque para mostrar ou esconder.</p> : null}
         </section>
       ) : null}
+
+      {aba === 'ingressos' && painel ? <AbaIngressos painel={painel} finId={ev.id} finData={ev.data} fechado={fechado} /> : null}
 
       {aba === 'socios' ? (
         <div className="fin-duas fin-duas--meio">

@@ -419,3 +419,13 @@ body:has(.fin) { padding-bottom: 0 !important; }
   .fin-tabela--edicoes th:nth-child(3), .fin-tabela--edicoes td:nth-child(3),
   .fin-tabela--edicoes th:nth-child(4), .fin-tabela--edicoes td:nth-child(4) { display: none; }
 }
+
+/* ——— Ingressos · Royals Tickets (aba do evento) ——— */
+.fin-cat--auto { margin-left: 6px; padding: 1px 6px; border: 1px solid rgba(187,158,56,.5); color: var(--royal-gold) !important; font-size: 10px; }
+.fin-tk-lotacao { display: flex; height: 8px; background: var(--neutral-700); overflow: hidden; }
+.fin-tk-lotacao i { display: block; height: 100%; background: var(--verde); }
+.fin-tk-lotacao .fin-tk-lotacao__pend { background: var(--ambar); opacity: .8; }
+.fin-tk-soltos { margin: 16px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.fin-tk-soltos li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border-subtle); }
+.fin-tk-soltos li > div { flex: 1 1 320px; min-width: 0; }
+.fin-tk-pedidos td:first-child b { margin-right: 6px; letter-spacing: .06em; }

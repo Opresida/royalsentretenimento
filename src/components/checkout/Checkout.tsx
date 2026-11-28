@@ -8,7 +8,7 @@ import './checkout.css';
 // Royals Tickets · checkout de um evento, portado do modelo aprovado (D:\CLIENTES BRANDSQUADS\Royals Tickets\Checkout)
 // para o design system do site. Três etapas (ingressos, dados, pagamento) e o resumo fixo ao lado; no celular, o resumo
 // desce e uma barra com o total fica presa embaixo.
-// Pagamento: será processado pelo Pagar.me (Pix e cartão). Enquanto `vendasAbertas` for false (prévia), o "Pagar" valida
+// Pagamento: processado pelo Asaas (Pix e cartão); a venda real está em CheckoutTickets.tsx (/<evento>/checkout). Enquanto `vendasAbertas` for false (prévia), o "Pagar" valida
 // tudo e abre o aviso de que a venda pelo site abre em breve, com o botão para o canal atual (Igarê).
 
 export type EventoCheckout = { nome: string; logo?: string; parceiros?: { nome: string; logo: string }[]; dataCurta: string; diaSemana: string; abertura?: string; local?: string; cidade: string; cor?: string; sobreCor?: string;
@@ -201,7 +201,7 @@ export function Checkout({ evento, dados }: { evento: EventoCheckout; dados: Dad
                 </label>
               </div>
             )}
-            <p className="ck-nota ck-nota--seguro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" /><rect x="5" y="10" width="14" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>Os dados do cartão são criptografados no seu navegador e enviados direto à Pagar.me. A Royals Tickets não armazena o número do cartão.</p>
+            <p className="ck-nota ck-nota--seguro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" /><rect x="5" y="10" width="14" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>Os dados do cartão são digitados na página segura do Asaas. A Royals Tickets não recebe nem armazena o número do cartão.</p>
           </section>
 
           {dados.depoimentos.length > 0 && (
@@ -228,7 +228,7 @@ export function Checkout({ evento, dados }: { evento: EventoCheckout; dados: Dad
           </div>
           <div className="ck-confianca">
             <p><b>Proteção antifraude</b>Todas as transações passam por análise antifraude antes da aprovação.</p>
-            <p><b>Pagamento processado por Pagar.me</b>Conexão criptografada (SSL) de ponta a ponta.</p>
+            <p><b>Pagamento processado pelo Asaas</b>Conexão criptografada (SSL) de ponta a ponta.</p>
             <p className="ck-bandeiras">Pix · Visa · Mastercard · Elo · Amex · Hipercard</p>
           </div>
         </aside>

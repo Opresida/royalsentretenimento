@@ -1,0 +1,162 @@
+// Royals Tickets × Financeiro (pedido do Humberto, 28/11/2026: "acompanhamento na aba financeira, dentro do evento,
+// na parte da ticketeira").
+// - O evento de venda liga a uma edição do Financeiro (tk_eventos.fin_evento_id). Liga sozinho à edição da série com
+//   a mesma data (serieFinanceiro + data em src/data/tickets.ts) ou pelo botão "Ligar" na aba Ingressos.
+// - As vendas pagas viram lançamentos AUTOMÁTICOS (origem 'royals_tickets', uma linha por produto, chave única):
+//   Bilheteria recebida, saldo dos 50% a receber na porta e as tarifas do Asaas. São recalculados a cada mudança,
+//   não somam duas vezes e não são editáveis à mão. Pedidos de teste ficam de fora.
+import { sql } from 'drizzle-orm';
+import { EVENTOS_TICKETS, type EventoTicket } from '@/data/tickets';
+import { rodar, OCUPA } from './estoque';
+import type { ItemPedido } from './pedidos';
+
+export const ORIGEM = 'royals_tickets';
+export const ROTULO = 'Royals Tickets (automático)';
+const PAGOS = ['pago', 'chargeback'];
+
+type TkLinha = { id: number; slug: string; capacidade: number; ocupado: number; finEventoId: number | null };
+
+function config(slug: string): EventoTicket | undefined { return EVENTOS_TICKETS[slug]; }
+
+async function lerTk(where: ReturnType<typeof sql>): Promise<TkLinha[]> {
+  const r = await rodar(sql`select id, slug, capacidade, ocupado, fin_evento_id from tk_eventos ${where} order by id`);
+  return r.map((l) => ({ id: Number(l.id), slug: String(l.slug), capacidade: Number(l.capacidade), ocupado: Number(l.ocupado), finEventoId: l.fin_evento_id == null ? null : Number(l.fin_evento_id) }));
+}
+
+/** confere a ligação com o Financeiro; sem ligação (ou edição apagada), procura a edição da série com a mesma data */
+async function vincular(tk: TkLinha): Promise<number | null> {
+  if (tk.finEventoId) {
+    const [ok] = await rodar(sql`select id from fin_eventos where id = ${tk.finEventoId}`);
+    if (ok) return tk.finEventoId;
+  }
+  const c = config(tk.slug);
+  let achado: number | null = null;
+  if (c?.serieFinanceiro) {
+    const [ed] = await rodar(sql`
+      select e.id from fin_eventos e join fin_series s on s.id = e.serie_id
+      where lower(s.nome) = lower(${c.serieFinanceiro}) and e.data = ${c.data} order by e.id limit 1`);
+    if (ed) achado = Number(ed.id);
+  }
+  if (achado !== tk.finEventoId) await rodar(sql`update tk_eventos set fin_evento_id = ${achado} where id = ${tk.id}`);
+  return achado;
+}
+
+export async function ligarEvento(tkId: number, finEventoId: number | null) {
+  await rodar(sql`update tk_eventos set fin_evento_id = ${finEventoId} where id = ${tkId}`);
+  if (finEventoId === null) await rodar(sql`delete from fin_lancamentos where origem = ${ORIGEM} and origem_chave like ${`tk:${tkId}:%`}`);
+  await sincronizarFinanceiro(tkId);
+}
+
+type PedidoLinha = {
+  id: number; codigo: string; status: string; itens: ItemPedido[]; pessoas: number; modalidade: string; metodo: string; total: number;
+  valorCobrado: number; valorNaPorta: number; valorLiquido: number | null; saldoRecebido: boolean; nome: string; cpf: string; email: string;
+  telefone: string; criadoEm: Date; pagoEm: Date | null; expiraEm: Date; asaasStatus: string | null; alerta: string | null; teste: boolean; pagamentoId: string | null;
+};
+
+async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
+  const r = await rodar(sql`
+    select id, codigo, status, itens, pessoas, modalidade, metodo, total, valor_cobrado, valor_na_porta, valor_liquido, saldo_recebido_em,
+      nome, cpf, email, telefone, criado_em, pago_em, expira_em, asaas_status, alerta, teste, asaas_pagamento_id
+    from tk_pedidos where evento_id = ${tkId} order by id desc`);
+  return r.map((l) => ({
+    id: Number(l.id), codigo: String(l.codigo), status: String(l.status), itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[],
+    pessoas: Number(l.pessoas), modalidade: String(l.modalidade), metodo: String(l.metodo), total: Number(l.total), valorCobrado: Number(l.valor_cobrado),
+    valorNaPorta: Number(l.valor_na_porta), valorLiquido: l.valor_liquido == null ? null : Number(l.valor_liquido), saldoRecebido: l.saldo_recebido_em != null,
+    nome: String(l.nome), cpf: String(l.cpf), email: String(l.email), telefone: String(l.telefone), criadoEm: new Date(String(l.criado_em)),
+    pagoEm: l.pago_em ? new Date(String(l.pago_em)) : null, expiraEm: new Date(String(l.expira_em)), asaasStatus: l.asaas_status ? String(l.asaas_status) : null,
+    alerta: l.alerta ? String(l.alerta) : null, teste: l.teste === true || l.teste === 't', pagamentoId: l.asaas_pagamento_id ? String(l.asaas_pagamento_id) : null,
+  }));
+}
+
+/** números do evento de venda (só pedidos reais; os de teste ficam fora) */
+function resumir(c: EventoTicket | undefined, tk: TkLinha, todos: PedidoLinha[]) {
+  const reais = todos.filter((p) => !p.teste);
+  const pagos = reais.filter((p) => PAGOS.includes(p.status));
+  const produtos = (c?.produtos ?? []).map((pr) => {
+    let qtd = 0, bruto = 0, cobrado = 0, liquido = 0, naPorta = 0, portaRecebida = 0;
+    for (const p of pagos) for (const i of p.itens) {
+      if (i.produto !== pr.id) continue;
+      qtd += i.qtd; bruto += i.subtotal; cobrado += i.cobrado; naPorta += i.naPorta;
+      if (p.saldoRecebido) portaRecebida += i.naPorta;
+      // o líquido do Asaas é por cobrança: divide entre os itens na proporção do que cada um cobrou
+      liquido += p.valorLiquido != null && p.valorCobrado ? Math.round((p.valorLiquido * i.cobrado) / p.valorCobrado) : i.cobrado;
+    }
+    return { id: pr.id, nome: pr.nome, preco: pr.preco, pessoas: pr.pessoas, qtd, bruto, cobrado, liquido, naPorta, portaRecebida };
+  });
+  const pendentes = reais.filter((p) => p.status === 'pendente');
+  const reservas50 = pagos.filter((p) => p.modalidade === 'reserva50');
+  const pessoasPagas = pagos.reduce((s, p) => s + p.pessoas, 0);
+  const pessoasPendentes = pendentes.reduce((s, p) => s + p.pessoas, 0);
+  const tarifas = pagos.reduce((s, p) => s + (p.valorLiquido != null ? p.valorCobrado - p.valorLiquido : 0), 0);
+  return {
+    capacidade: tk.capacidade, ocupado: tk.ocupado, pessoasPagas, pessoasPendentes, produtos, tarifas,
+    pendentes, reservas50, saldoPorta: reservas50.reduce((s, p) => s + (p.saldoRecebido ? 0 : p.valorNaPorta), 0),
+    saldoPortaRecebido: reservas50.reduce((s, p) => s + (p.saldoRecebido ? p.valorNaPorta : 0), 0),
+    estornos: reais.filter((p) => ['reembolsado', 'chargeback'].includes(p.status) || p.alerta),
+    testes: todos.filter((p) => p.teste).length,
+    pedidos: reais,
+  };
+}
+
+/** recalcula os lançamentos automáticos do evento ligado (não mexe em evento fechado) */
+export async function sincronizarFinanceiro(tkId: number) {
+  const [tk] = await lerTk(sql`where id = ${tkId}`);
+  if (!tk) return;
+  const finId = await vincular(tk);
+  // linhas automáticas que ficaram em outra edição (ligação trocada) saem
+  await rodar(sql`delete from fin_lancamentos where origem = ${ORIGEM} and origem_chave like ${`tk:${tk.id}:%`}
+    and (evento_id is distinct from ${finId}) and evento_id in (select id from fin_eventos where status <> 'fechado')`);
+  if (!finId) return;
+  const [fin] = await rodar(sql`select status from fin_eventos where id = ${finId}`);
+  if (!fin || fin.status === 'fechado') return;
+  const c = config(tk.slug);
+  const r = resumir(c, tk, await pedidosDo(tk.id));
+  const data = c?.data ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
+  const linhas: { chave: string; tipo: string; descricao: string; categoria: string; valor: number; quitado: boolean }[] = [];
+  for (const p of r.produtos) {
+    linhas.push({ chave: `tk:${tk.id}:produto:${p.id}`, tipo: 'receita', categoria: 'Bilheteria', quitado: true, valor: p.cobrado + p.portaRecebida,
+      descricao: `${ROTULO} · ${p.nome} · ${p.qtd} ${p.qtd === 1 ? 'vendido' : 'vendidos'}` });
+  }
+  linhas.push({ chave: `tk:${tk.id}:saldo_porta`, tipo: 'receita', categoria: 'Bilheteria', quitado: false, valor: r.saldoPorta,
+    descricao: `${ROTULO} · Saldo das reservas de 50% a receber na porta` });
+  linhas.push({ chave: `tk:${tk.id}:tarifas`, tipo: 'custo', categoria: 'Taxas', quitado: true, valor: r.tarifas, descricao: `${ROTULO} · Tarifas do Asaas` });
+  for (const l of linhas) {
+    if (l.valor <= 0) { await rodar(sql`delete from fin_lancamentos where origem_chave = ${l.chave}`); continue; }
+    await rodar(sql`
+      insert into fin_lancamentos (evento_id, tipo, descricao, categoria, valor, quitado, data, vencimento, origem, origem_chave, mostrar_ao_socio)
+      values (${finId}, ${l.tipo}, ${l.descricao}, ${l.categoria}, ${l.valor}, ${l.quitado}, ${data}, ${l.quitado ? null : data}, ${ORIGEM}, ${l.chave}, false)
+      on conflict (origem_chave) do update set evento_id = excluded.evento_id, descricao = excluded.descricao, valor = excluded.valor,
+        quitado = excluded.quitado, data = excluded.data, vencimento = excluded.vencimento, atualizado_em = now()`);
+  }
+}
+
+/** tudo o que a aba "Ingressos · Royals Tickets" mostra para uma edição do Financeiro */
+export async function painelIngressos(finEventoId: number) {
+  // liga sozinho o que ainda não tem edição (série + mesma data)
+  for (const tk of await lerTk(sql`where fin_evento_id is null`)) await vincular(tk);
+  const ligados = await lerTk(sql`where fin_evento_id = ${finEventoId}`);
+  const soltos = (await lerTk(sql`where fin_evento_id is null`)).map((t) => ({ ...t, config: config(t.slug) }));
+  const vendas = [];
+  for (const tk of ligados) {
+    const c = config(tk.slug);
+    const todos = await pedidosDo(tk.id);
+    const [conf] = await rodar(sql`select coalesce(sum(pessoas), 0) as soma from tk_pedidos where evento_id = ${tk.id} and status in (${sql.join(OCUPA.map((s) => sql`${s}`), sql`, `)})`);
+    vendas.push({ tk, config: c, ...resumir(c, tk, todos), conferencia: Number(conf.soma) });
+  }
+  const [manuais] = await rodar(sql`select count(*) as n, coalesce(sum(valor), 0) as v from fin_lancamentos
+    where evento_id = ${finEventoId} and tipo = 'receita' and categoria = 'Bilheteria' and origem <> ${ORIGEM}`);
+  return { vendas, soltos, bilheteriaManual: { n: Number(manuais.n), valor: Number(manuais.v) } };
+}
+export type PainelIngressos = Awaited<ReturnType<typeof painelIngressos>>;
+
+/** saldo dos 50% recebido na porta (ou desfaz) */
+export async function marcarSaldoPorta(pedidoId: number, recebido: boolean) {
+  const [p] = await rodar(sql`update tk_pedidos set saldo_recebido_em = ${recebido ? sql`now()` : sql`null`}, atualizado_em = now()
+    where id = ${pedidoId} and modalidade = 'reserva50' and status in ('pago', 'chargeback') returning evento_id`);
+  if (p) await sincronizarFinanceiro(Number(p.evento_id));
+  return !!p;
+}
+
+export async function pedidosCsv(tkId: number) {
+  return pedidosDo(tkId);
+}

@@ -122,10 +122,12 @@ export const finLancamentos = pgTable('fin_lancamentos', {
   mostrarAoSocio: boolean('mostrar_ao_socio').notNull().default(false),
   origem: text('origem').notNull().default('manual'),
   origemEventoId: integer('origem_evento_id'),
+  // origem 'royals_tickets': chave da linha automática (vendas do site), uma por evento/produto. Manual = null.
+  origemChave: text('origem_chave'),
   criadoPor: integer('criado_por'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [index('fin_lanc_evento').on(t.eventoId), index('fin_lanc_data').on(t.data)]);
+}, (t) => [index('fin_lanc_evento').on(t.eventoId), index('fin_lanc_data').on(t.data), uniqueIndex('fin_lanc_origem_chave').on(t.origemChave)]);
 
 export const finHistorico = pgTable('fin_historico', {
   id: serial('id').primaryKey(),
@@ -135,6 +137,70 @@ export const finHistorico = pgTable('fin_historico', {
   detalhe: jsonb('detalhe'),
   em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('fin_hist_evento').on(t.eventoId)]);
+
+// ——— Royals Tickets (venda de ingressos com o Asaas, pedido do Humberto em 28/11/2026) ———
+// Preços e produtos ficam no código (src/data/tickets.ts); o banco guarda o estoque e os pedidos.
+// Estoque: `ocupado` = pessoas em pedidos pendentes (reserva de 15 min) + pagos. Só muda por UPDATE condicional
+// numa única instrução (nunca passa da capacidade, mesmo com compras simultâneas).
+export const tkEventos = pgTable('tk_eventos', {
+  id: serial('id').primaryKey(),
+  slug: text('slug').notNull(),
+  capacidade: integer('capacidade').notNull(),
+  ocupado: integer('ocupado').notNull().default(0),
+  finEventoId: integer('fin_evento_id'), // edição do Financeiro que recebe as vendas (aba Ingressos)
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tk_eventos_slug').on(t.slug)]);
+
+// status: pendente (reserva) · pago · expirado · cancelado · reembolsado · chargeback · falhou
+// modalidade: integral · reserva50 (paga 50% agora e o resto na porta). Valores em centavos.
+export const tkPedidos = pgTable('tk_pedidos', {
+  id: serial('id').primaryKey(),
+  codigo: text('codigo').notNull(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id),
+  status: text('status').notNull().default('pendente'),
+  itens: jsonb('itens').notNull(), // [{ produto, nome, qtd, preco, pessoas, subtotal, cobrado, naPorta }]
+  pessoas: integer('pessoas').notNull(),
+  modalidade: text('modalidade').notNull(),
+  metodo: text('metodo').notNull(), // pix · cartao
+  total: integer('total').notNull(), // preço cheio do pedido
+  valorCobrado: integer('valor_cobrado').notNull(), // cobrado agora pelo Asaas
+  valorNaPorta: integer('valor_na_porta').notNull().default(0), // saldo da reserva de 50%, pago na entrada
+  valorLiquido: integer('valor_liquido'), // netValue do Asaas (depois da tarifa)
+  saldoRecebidoEm: timestamp('saldo_recebido_em', { withTimezone: true }),
+  nome: text('nome').notNull(),
+  cpf: text('cpf').notNull(),
+  email: text('email').notNull(),
+  telefone: text('telefone').notNull(),
+  asaasClienteId: text('asaas_cliente_id'),
+  asaasPagamentoId: text('asaas_pagamento_id'),
+  asaasStatus: text('asaas_status'),
+  invoiceUrl: text('invoice_url'),
+  pixPayload: text('pix_payload'),
+  pixImagem: text('pix_imagem'), // PNG em base64 devolvido pelo Asaas
+  expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+  verificadoEm: timestamp('verificado_em', { withTimezone: true }), // última consulta ao Asaas (evita repetir a cada segundo)
+  pagoEm: timestamp('pago_em', { withTimezone: true }),
+  emailEnviadoEm: timestamp('email_enviado_em', { withTimezone: true }),
+  aceiteEm: timestamp('aceite_em', { withTimezone: true }).notNull(), // aceite dos termos (Decreto 13.108/2026)
+  ip: text('ip'),
+  alerta: text('alerta'), // algo fora do normal para a Royals olhar (pago depois de expirar, valor diferente etc.)
+  teste: boolean('teste').notNull().default(false), // pedido de teste: fora da aba e do Financeiro
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId)]);
+
+// avisos do Asaas já recebidos (idempotência: o mesmo id nunca é processado duas vezes)
+export const tkWebhookEventos = pgTable('tk_webhook_eventos', {
+  id: serial('id').primaryKey(),
+  asaasEventoId: text('asaas_evento_id').notNull(),
+  tipo: text('tipo').notNull(),
+  pagamentoId: text('pagamento_id'),
+  pedidoId: integer('pedido_id'),
+  payload: jsonb('payload'),
+  recebidoEm: timestamp('recebido_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tk_webhook_evento_id').on(t.asaasEventoId)]);
+
+export type TkPedido = typeof tkPedidos.$inferSelect;
 
 export type FinEvento = typeof finEventos.$inferSelect;
 export type FinSocio = typeof finSocios.$inferSelect;

@@ -20,14 +20,15 @@ export function ListaLancamentos({ lancs, vazio, socios, travado }: { lancs: Fin
         {lancs.map((l) => {
           const pend = !l.quitado;
           const sit = l.tipo === 'custo' ? (pend ? 'A pagar' : 'Pago') : pend ? 'A receber' : 'Recebido';
-          const editavel = l.origem !== 'fechamento' && !travado;
+          const automatico = l.origem === 'royals_tickets';
+          const editavel = l.origem !== 'fechamento' && !automatico && !travado;
           return (
             <li key={l.id} className="fin-item">
               {editavel ? <Link className="fin-item__desc" href={`/financeiro/lancar?id=${l.id}`}>{l.descricao}{un(l)}</Link> : <span className="fin-item__desc">{l.descricao}{un(l)}</span>}
               <span className={`fin-item__valor ${l.tipo === 'receita' ? 'verde' : 'vermelho'}`}>{l.tipo === 'receita' ? '+ ' : '− '}{reais(l.valor)}</span>
               <span className="fin-item__meta">
                 <span className="fin-item__data">{dataCurta(l.data)}</span>
-                <span className="fin-cat">{l.categoria}</span>
+                <span className="fin-cat">{l.categoria}</span>{automatico ? <span className="fin-cat fin-cat--auto" title="Vendas pagas pelo site, atualizado sozinho">automático</span> : null}
                 <span className={pend ? 'ambar' : l.tipo === 'receita' ? 'verde' : ''}>{sit}{pend && l.vencimento ? ` · vence ${dataCurta(l.vencimento)}` : ''}</span>
                 <span>
                   {l.comprovanteId ? (
