@@ -54,7 +54,8 @@ export function StatusPedido({ inicial, evento, dataCurta, emailLigado }: { inic
           <section className="tk-cartao">
             <span className="ck-rotulo">Aguardando pagamento</span>
             <h1 className="tk-pedido__titulo">{p.metodo === 'pix' ? `Pague ${brl(p.valorCobrado)} com Pix` : `Pague ${brl(p.valorCobrado)} no cartão`}</h1>
-            <p className="tk-relogio" aria-live="off">{p.emAnalise ? 'Pagamento em análise. Seus lugares continuam reservados.' : resta > 0 ? <>Seus lugares ficam reservados por mais <b>{dois(Math.floor(resta / 60000))}:{dois(Math.floor((resta % 60000) / 1000))}</b></> : 'A reserva venceu. Conferindo o pagamento…'}</p>
+            {/* o relógio do servidor e o do celular diferem em segundos: sem aviso de hidratação aqui */}
+            <p className="tk-relogio" aria-live="off" suppressHydrationWarning>{p.emAnalise ? 'Pagamento em análise. Seus lugares continuam reservados.' : resta > 0 ? <>Seus lugares ficam reservados por mais <b suppressHydrationWarning>{dois(Math.floor(resta / 60000))}:{dois(Math.floor((resta % 60000) / 1000))}</b></> : 'A reserva venceu. Conferindo o pagamento…'}</p>
             {p.metodo === 'pix' && p.pix ? (
               <div className="tk-pix">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
