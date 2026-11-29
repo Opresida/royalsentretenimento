@@ -69,6 +69,17 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - O topo e a barra voltam a ser do evento sozinhos quando o próximo evento com ingresso entrar em `eventos.ts`.
 - No vídeo só entram trechos com o artista aparecendo de rosto (na praia aberta e na pista cheia do LUCCO o rosto fica escondido: fora). Nenhuma logo de marca de terceiros em destaque (o painel do sol do LUCCO tem a logo de uma cerveja: fora).
 
+## Royals Tickets · venda pelo site com o Asaas (28/11/2026)
+- **P1 resolvida:** o Humberto escolheu o **Asaas** (28/11). A conta hoje é de PESSOA FÍSICA e é compartilhada com outro sistema (webhook "DGFlow" para um Supabase): tudo nosso leva `externalReference` "RT-…" e o webhook ignora o resto. Ele vai trocar a conta para o CNPJ da Royals até terça (02/12); abrir a venda antes disso foi decisão dele. Enquanto for PF, a fatura e o comprovante do Asaas mostram o nome e o CPF do titular da conta.
+- **Pedido dele, palavra por palavra:** "Vamos terminar a integração da ASAAS, a página de checkout, e o acompanhamento na aba financeira da Royals dentro do evento, na parte da ticketeira. No checkout, teremos a opção de reserva por 50% do valor. O valor do ingresso vai ser 50 reais. Reserva de mesa: para 4 pessoas + primeira sessão de narguilé inclusa, 350 reais. Cabem 400 pessoas na casa. Vamos fazer raiz/evento/checkout, pra ficar clean. E pode criar todos os webhooks que eu ajusto aqui. Vamos criar um hero próprio para computador e celular."
+- **Varandinha na Nexus House** (R. Monsenhor Coutinho, 246 – Centro, Manaus): estreia domingo 06/12/2026 a partir das 17h, depois todo domingo. Sertanejo: Jyou Guerra e Ricardo Mendes (peso igual); After: DJ Deshawn e DJ Meireles. O site vende a edição de 06/12.
+- **Produtos:** ingresso individual R$ 50 (1 pessoa) e mesa para 4 + 1ª sessão de narguilé R$ 350 (conta 4 na lotação). Lotação 400. **Sem taxa de serviço.** 50% vale para os DOIS produtos por padrão (flag `reserva50` por produto; perguntado se é só para mesa). O resto dos 50% é pago na entrada com o código do pedido.
+- Limites técnicos por pedido (anti-compra em massa, Decreto 13.108/2026): 10 ingressos e 3 mesas; um pedido aguardando pagamento por CPF. Ajustáveis em `src/data/tickets.ts`. Venda aberta até o fim do dia do evento (Manaus).
+- Cartão só à vista, na página do Asaas (com a marca da Royals Tickets, configurada pela coordenação em 28/11). Ingresso com QR é a fase 2; hoje vale o código do pedido (verificável) + documento com foto.
+- E-mail de confirmação pela caixa contato@royalsentretenimento.com (Umbler SMTP), não pelo Brevo (lista de IPs).
+- Pedido com nome começando por "TESTE" é marcado como teste e fica fora do Financeiro.
+- No Financeiro de produção, a série Varandinha tem a edição 1 com data 06/11/2026 (provável digitação de 06/12). A venda liga sozinha quando existir uma edição da série com data 06/12/2026; senão, botão "Ligar a este evento" na aba Ingressos.
+
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
 - Decisões do Humberto (26/11): divisão do lucro pela **% combinada** com cada sócio; **só a Royals lança**; **ele escolhe quais comprovantes** o sócio vê; a Royals cobra **taxa de produção, mas opcional** por evento; rota **/financeiro** já com admin.

@@ -74,6 +74,16 @@
 - [ ] Confirmar com a Royals: quem custeia atração e estrutura em cada modelo (a página não fala disso)
 
 ## Royals Tickets
+- [x] 29/11/2026 · Venda real da Varandinha 06/12 com o Asaas: /varandinha/checkout, Pix e cartão, reserva de 50%, lotação 400 atômica, webhook, e-mail, aba Ingressos no Financeiro, topo próprio e OG. Ver ARCHITECTURE › Royals Tickets
+- [ ] Humberto: 50% para os dois produtos ou só para a mesa? (hoje os dois; é a flag `reserva50`)
+- [ ] Humberto: corrigir a data da edição 1 da série Varandinha no Financeiro (06/11 → 06/12) ou tocar "Ligar a este evento" na aba Ingressos
+- [ ] Trocar a conta do Asaas para o CNPJ da Royals (até 02/12): nova chave de API → `ASAAS_API_KEY` na Vercel; recriar o webhook "Royals Tickets · Pagamentos" na conta nova (mesmo token ou novo, atualizando `ASAAS_WEBHOOK_TOKEN`); conferir a chave Pix ativa e a marca da página de pagamento
+- [ ] Ligar o checkout no site (agenda, home, barra de ingressos) quando o Humberto quiser; hoje só pelo link direto e pelo sitemap
+- [ ] /produtores ainda fala em "split da Pagar.me" e prazos da Pagar.me: atualizar com o Humberto (o Asaas tem prazos diferentes)
+- [ ] Sandbox do Asaas: a chave Pix ficou "aguardando ativação" (Pix não testado no sandbox; testado na produção sem pagar)
+- [ ] Fase 2: ingresso com QR, leitor na portaria (marcar entrada e o saldo dos 50% na porta)
+- [ ] Próximas edições da Varandinha: nova entrada em `src/data/tickets.ts` (ou virar cadastro no painel)
+- [ ] Revisão jurídica dos termos de compra (/termos#compra e #arrependimento)
 - [x] Checkout em prévia: /eventos/baile-das-bruxas/checkout (16/10), banner nos 3 tamanhos
 - [ ] Confirmar com a produção: lotes, meia-entrada, taxa de serviço (hoje 10% do modelo), parcelamento e classificação
 - [ ] Pagar.me: chaves (sandbox → produção), cobrança Pix/cartão no servidor, webhook, banco de pedidos/estoque por lote, reserva de 10 min, e-mail com ingresso (QR Code)
