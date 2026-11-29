@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import type { EventoTicket } from '@/data/tickets';
+import { SETORES, seloSetor, setorDe, type EventoTicket } from '@/data/tickets';
 import type { PedidoPublico } from '@/lib/tickets/pedidos';
 import { brl } from '@/lib/tickets/validacao';
 import './checkout.css';
@@ -80,7 +80,17 @@ export function StatusPedido({ inicial, evento, dataCurta, emailLigado }: { inic
           <section className="tk-cartao tk-cartao--ok">
             <span className="ck-rotulo">Pagamento aprovado</span>
             <h1 className="tk-pedido__titulo">Tudo certo, {p.primeiroNome}.</h1>
-            <div className="tk-codigo"><small>Código do pedido</small><b>{codigoExibido(p.codigo)}</b><span>Apresente este código e um documento com foto na entrada.</span></div>
+            <Selos itens={p.itens} />
+            {p.qr ? (
+              <div className="tk-qr">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/tickets/qr/${p.qr}`} alt={`QR do ingresso, pedido ${codigoExibido(p.codigo)}`} width={280} height={280} />
+                <span>Mostre este QR na entrada{p.pessoas > 1 ? ` (vale para ${p.pessoas} pessoas)` : ''}, com um documento com foto. Dá para usar o print desta tela.</span>
+                {p.valorNaPorta > 0 ? <b className="tk-qr__porta">{p.saldoRecebido ? `Saldo de ${brl(p.valorNaPorta)} pago na entrada` : `Na entrada: pague ${brl(p.valorNaPorta)}`}</b> : null}
+                {p.entraram > 0 ? <small>{p.entraram} de {p.pessoas} já {p.entraram === 1 ? 'entrou' : 'entraram'}</small> : null}
+              </div>
+            ) : null}
+            <div className="tk-codigo"><small>Código do pedido</small><b>{codigoExibido(p.codigo)}</b><span>Se o QR não ler, a portaria digita este código.</span></div>
             <dl className="tk-info__dados tk-info__dados--pedido">
               <div><dt>Evento</dt><dd>{evento.nome}</dd></div>
               <div><dt>Data</dt><dd>{evento.diaSemana}, {dataCurta} · {evento.abertura}</dd></div>
@@ -109,10 +119,18 @@ export function StatusPedido({ inicial, evento, dataCurta, emailLigado }: { inic
   );
 }
 
+function Selos({ itens }: { itens: PedidoPublico['itens'] }) {
+  return (
+    <div className="tk-selos">
+      {seloSetor(itens).map((s) => <span key={s.setor} className="tk-setor tk-setor--enorme" style={{ background: SETORES[s.setor].cor, color: SETORES[s.setor].texto }}>{s.texto}</span>)}
+    </div>
+  );
+}
+
 function Resumo({ p, pago }: { p: PedidoPublico; pago?: boolean }) {
   return (
     <div className="tk-resumo">
-      <ul>{p.itens.map((i) => <li key={i.produto}><span>{i.qtd}× {i.nome}</span><span>{brl(i.subtotal)}</span></li>)}</ul>
+      <ul>{p.itens.map((i) => <li key={i.produto}><span><b className="tk-setor" style={{ background: SETORES[setorDe(i.produto)].cor, color: SETORES[setorDe(i.produto)].texto }}>{setorDe(i.produto)}</b> {i.qtd}× {i.nome}</span><span>{brl(i.subtotal)}</span></li>)}</ul>
       <dl>
         <div><dt>Total do pedido</dt><dd>{brl(p.total)}</dd></div>
         <div><dt>{pago ? 'Pago' : 'A pagar agora'} ({p.metodo === 'pix' ? 'Pix' : 'cartão'})</dt><dd>{brl(p.valorCobrado)}</dd></div>

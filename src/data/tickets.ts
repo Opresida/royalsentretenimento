@@ -14,7 +14,27 @@ export type ProdutoTicket = {
   reserva50: boolean;
   /** limite técnico por pedido (contra compra em massa, Decreto 13.108/2026, art. 4º, I). Ajustável. */
   maxPorPedido: number;
+  /** setor do evento (pedido do Humberto, 29/11: "saber se a pessoa é MESA ou PISTA") */
+  setor: Setor;
 };
+
+export type Setor = 'PISTA' | 'MESA';
+/** cor de cada setor (selo no checkout, no pedido, no e-mail, no QR e na portaria) */
+export const SETORES: Record<Setor, { cor: string; texto: string; rotulo: string }> = {
+  PISTA: { cor: '#F28C28', texto: '#140A00', rotulo: 'Pista' },
+  MESA: { cor: '#1F4FA3', texto: '#FFFFFF', rotulo: 'Mesa' },
+};
+/** setor pelo id do produto (vale também para pedidos antigos, que guardaram o nome "Ingresso individual") */
+export const setorDe = (produto: string): Setor => (produto.startsWith('mesa') ? 'MESA' : 'PISTA');
+/** selo curto: "PISTA" · "MESA (4 pessoas)" · "MESA ×2 (8 pessoas)" */
+export function seloSetor(itens: { produto: string; qtd: number; pessoas: number }[]): { setor: Setor; texto: string }[] {
+  const por = new Map<Setor, { qtd: number; pessoas: number }>();
+  for (const i of itens) { const s = setorDe(i.produto); const a = por.get(s) ?? { qtd: 0, pessoas: 0 }; por.set(s, { qtd: a.qtd + i.qtd, pessoas: a.pessoas + i.pessoas }); }
+  return [...por.entries()].map(([setor, v]) => ({
+    setor,
+    texto: setor === 'MESA' ? `MESA${v.qtd > 1 ? ` ×${v.qtd}` : ''} (${v.pessoas} pessoas)` : `PISTA${v.qtd > 1 ? ` ×${v.qtd}` : ''}`,
+  }));
+}
 
 export type EventoTicket = {
   slug: string;
@@ -61,8 +81,8 @@ export const EVENTOS_TICKETS: Record<string, EventoTicket> = {
     vendasAbertas: true,
     serieFinanceiro: 'Varandinha',
     produtos: [
-      { id: 'ingresso', nome: 'Ingresso individual', descricao: 'Entrada para 1 pessoa', preco: 5000, pessoas: 1, reserva50: true, maxPorPedido: 10 },
-      { id: 'mesa4', nome: 'Mesa para 4 pessoas', descricao: 'Mesa para 4 pessoas + 1ª sessão de narguilé inclusa', preco: 35000, pessoas: 4, reserva50: true, maxPorPedido: 3 },
+      { id: 'ingresso', setor: 'PISTA', nome: 'Pista · ingresso individual', descricao: 'Entrada para 1 pessoa, área da pista', preco: 5000, pessoas: 1, reserva50: true, maxPorPedido: 10 },
+      { id: 'mesa4', setor: 'MESA', nome: 'Mesa para 4 pessoas', descricao: 'Mesa para 4 pessoas + 1ª sessão de narguilé inclusa', preco: 35000, pessoas: 4, reserva50: true, maxPorPedido: 3 },
     ],
     cor: '#E58A4C',
     sobreCor: '#1A0F07',

@@ -80,6 +80,10 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - Pedido com nome começando por "TESTE" é marcado como teste e fica fora do Financeiro.
 - No Financeiro de produção, a série Varandinha tem a edição 1 com data 06/11/2026 (provável digitação de 06/12). A venda liga sozinha quando existir uma edição da série com data 06/12/2026; senão, botão "Ligar a este evento" na aba Ingressos.
 
+## Royals Tickets · portaria e setores (29/11/2026)
+- QR + leitor na porta aprovados ("sim, vamos desenvolver isso, vai ficar massa"). Setores: o evento tem PISTA (ingresso R$ 50) e MESA (4 pessoas + narguilé, R$ 350): "saber se a pessoa é MESA ou PISTA… deixar isso mais claro". Preços e regras não mudaram.
+- Portaria só online (decisão técnica: a garantia contra entrada dupla está no banco). Mesa entra por pessoa (1/4, 2/4…) ou "Entrar todos".
+
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
 - Decisões do Humberto (26/11): divisão do lucro pela **% combinada** com cada sócio; **só a Royals lança**; **ele escolhe quais comprovantes** o sócio vê; a Royals cobra **taxa de produção, mas opcional** por evento; rota **/financeiro** já com admin.

@@ -7,6 +7,7 @@ import { getDb, schema } from '@/db';
 import { eventoTicket, metadeAgora, vendaAberta, EVENTOS_TICKETS, type EventoTicket } from '@/data/tickets';
 import { clienteAsaas, criarCobranca, excluirCobranca, lerCobranca, qrPix, ErroAsaas, PAGO, type PagamentoAsaas } from './asaas';
 import { codigoValido, novoCodigo, referenciaAsaas } from './codigo';
+import { payloadQr } from './qr';
 import { garantirEvento, liberar, marcarPago, pendentesVencidos, reservar, reservarVerificacao, trocarStatus, lerEstoque, OCUPA } from './estoque';
 import { celularValido, cpfValido, digitos, emailValido, nomeValido } from './validacao';
 import { enviarConfirmacao } from './email';
@@ -174,6 +175,9 @@ export async function pedidoPublico(codigoBruto: string) {
     pix: p.status === 'pendente' && p.pixPayload ? { payload: p.pixPayload, imagem: p.pixImagem } : null,
     invoiceUrl: p.status === 'pendente' ? p.invoiceUrl : null,
     emAnalise: p.asaasStatus === 'AWAITING_RISK_ANALYSIS',
+    // QR do ingresso: só para pedido pago (vale também na reserva de 50%, com o saldo pago na entrada)
+    qr: p.status === 'pago' ? payloadQr(p.codigo) : null,
+    entraram: p.entraram, pessoas: p.pessoas, saldoRecebido: p.saldoRecebidoEm != null,
   };
 }
 export type PedidoPublico = NonNullable<Awaited<ReturnType<typeof pedidoPublico>>>;

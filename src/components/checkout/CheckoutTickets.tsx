@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import type { EventoTicket } from '@/data/tickets';
+import { SETORES, type EventoTicket } from '@/data/tickets';
 import { brl, celularValido, cpfValido, emailValido, mascaraCelular, mascaraCpf, nomeValido } from '@/lib/tickets/validacao';
 import './checkout.css';
 import './tickets.css';
@@ -134,7 +134,7 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
                 return (
                   <article key={p.id} className="ck-ingresso" data-ativo={q > 0} data-esgotado={p.pessoas > restantes}>
                     <header>
-                      <div><h3>{p.nome}</h3><p>{p.descricao}</p></div>
+                      <div><span className="tk-setor tk-setor--grande" style={{ background: SETORES[p.setor].cor, color: SETORES[p.setor].texto }}>{p.setor}</span><h3>{p.nome}</h3><p>{p.descricao}</p></div>
                       <div className="ck-selos">{p.pessoas > restantes ? <span className="ck-selo ck-selo--mudo">Esgotado</span> : p.reserva50 ? <span className="ck-selo">Reserva com 50%</span> : null}</div>
                     </header>
                     <div className="ck-linha">

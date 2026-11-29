@@ -3,6 +3,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { emailLigado, enviarEmail, montarEmail } from '@/lib/tickets/email';
+import { payloadQr } from '@/lib/tickets/qr';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,7 +18,7 @@ export async function POST(req: NextRequest) {
     link: 'https://royalsentretenimento.com/varandinha/checkout',
   });
   try {
-    const r = await enviarEmail('suporte@brandsquad.com.br', { ...msg, assunto: `[TESTE] ${msg.assunto}` });
+    const r = await enviarEmail('suporte@brandsquad.com.br', { ...msg, assunto: `[TESTE] ${msg.assunto}`, qr: payloadQr('TESTE234') });
     return NextResponse.json({ ligado: true, enviado: true, id: r.messageId });
   } catch (e) {
     return NextResponse.json({ ligado: true, enviado: false, erro: e instanceof Error ? e.message : String(e) }, { status: 502 });

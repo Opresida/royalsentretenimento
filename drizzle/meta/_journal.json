@@ -36,6 +36,13 @@
       "when": 1795907511217,
       "tag": "0004_tickets_asaas",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795912664354,
+      "tag": "0005_portaria",
+      "breakpoints": true
     }
   ]
 }

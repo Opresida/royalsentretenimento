@@ -6,7 +6,7 @@
 //   Bilheteria recebida, saldo dos 50% a receber na porta e as tarifas do Asaas. São recalculados a cada mudança,
 //   não somam duas vezes e não são editáveis à mão. Pedidos de teste ficam de fora.
 import { sql } from 'drizzle-orm';
-import { EVENTOS_TICKETS, type EventoTicket } from '@/data/tickets';
+import { EVENTOS_TICKETS, setorDe, type EventoTicket, type Setor } from '@/data/tickets';
 import { rodar, OCUPA } from './estoque';
 import type { ItemPedido } from './pedidos';
 
@@ -51,12 +51,15 @@ type PedidoLinha = {
   id: number; codigo: string; status: string; itens: ItemPedido[]; pessoas: number; modalidade: string; metodo: string; total: number;
   valorCobrado: number; valorNaPorta: number; valorLiquido: number | null; saldoRecebido: boolean; nome: string; cpf: string; email: string;
   telefone: string; criadoEm: Date; pagoEm: Date | null; expiraEm: Date; asaasStatus: string | null; alerta: string | null; teste: boolean; pagamentoId: string | null;
+  entraram: number; primeiraEntrada: Date | null; ultimaEntrada: Date | null;
 };
 
 async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
   const r = await rodar(sql`
     select id, codigo, status, itens, pessoas, modalidade, metodo, total, valor_cobrado, valor_na_porta, valor_liquido, saldo_recebido_em,
-      nome, cpf, email, telefone, criado_em, pago_em, expira_em, asaas_status, alerta, teste, asaas_pagamento_id
+      nome, cpf, email, telefone, criado_em, pago_em, expira_em, asaas_status, alerta, teste, asaas_pagamento_id, entraram,
+      (select min(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as primeira,
+      (select max(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as ultima
     from tk_pedidos where evento_id = ${tkId} order by id desc`);
   return r.map((l) => ({
     id: Number(l.id), codigo: String(l.codigo), status: String(l.status), itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[],
@@ -65,6 +68,7 @@ async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
     nome: String(l.nome), cpf: String(l.cpf), email: String(l.email), telefone: String(l.telefone), criadoEm: new Date(String(l.criado_em)),
     pagoEm: l.pago_em ? new Date(String(l.pago_em)) : null, expiraEm: new Date(String(l.expira_em)), asaasStatus: l.asaas_status ? String(l.asaas_status) : null,
     alerta: l.alerta ? String(l.alerta) : null, teste: l.teste === true || l.teste === 't', pagamentoId: l.asaas_pagamento_id ? String(l.asaas_pagamento_id) : null,
+    entraram: Number(l.entraram ?? 0), primeiraEntrada: l.primeira ? new Date(String(l.primeira)) : null, ultimaEntrada: l.ultima ? new Date(String(l.ultima)) : null,
   }));
 }
 
@@ -95,6 +99,20 @@ function resumir(c: EventoTicket | undefined, tk: TkLinha, todos: PedidoLinha[])
     estornos: reais.filter((p) => ['reembolsado', 'chargeback'].includes(p.status) || p.alerta),
     testes: todos.filter((p) => p.teste).length,
     pedidos: reais,
+    // portaria
+    entraram: pagos.reduce((s, p) => s + p.entraram, 0),
+    // por setor: vendidos (pessoas) e entraram. Pedido com os dois setores conta as entradas à parte ("misto").
+    porSetor: (['PISTA', 'MESA'] as Setor[]).map((setor) => {
+      let vendidos = 0, entraram = 0;
+      for (const p of pagos) {
+        const set = new Set(p.itens.map((i) => setorDe(i.produto)));
+        vendidos += p.itens.filter((i) => setorDe(i.produto) === setor).reduce((s, i) => s + i.pessoas, 0);
+        if (set.size === 1 && set.has(setor)) entraram += p.entraram;
+      }
+      return { setor, vendidos, entraram };
+    }),
+    entraramMistos: pagos.filter((p) => new Set(p.itens.map((i) => setorDe(i.produto))).size > 1).reduce((s, p) => s + p.entraram, 0),
+    faltam: pagos.filter((p) => p.entraram < p.pessoas),
   };
 }
 
@@ -141,7 +159,17 @@ export async function painelIngressos(finEventoId: number) {
     const c = config(tk.slug);
     const todos = await pedidosDo(tk.id);
     const [conf] = await rodar(sql`select coalesce(sum(pessoas), 0) as soma from tk_pedidos where evento_id = ${tk.id} and status in (${sql.join(OCUPA.map((s) => sql`${s}`), sql`, `)})`);
-    vendas.push({ tk, config: c, ...resumir(c, tk, todos), conferencia: Number(conf.soma) });
+    // entradas por meia hora (horário de Manaus), sem os pedidos de teste
+    const faixas = await rodar(sql`
+      select to_char(date_trunc('hour', e.em at time zone 'America/Manaus')
+               + floor(extract(minute from e.em at time zone 'America/Manaus') / 30) * interval '30 minutes', 'DD/MM HH24:MI') as faixa,
+             sum(case when e.tipo = 'entrada' then e.pessoas when e.tipo = 'desfeita' then -e.pessoas else 0 end) as n,
+             min(e.em) as ordem
+      from tk_entradas e join tk_pedidos p on p.id = e.pedido_id
+      where p.evento_id = ${tk.id} and not p.teste and e.tipo in ('entrada', 'desfeita')
+      group by 1 order by 3`);
+    const porMeiaHora = faixas.map((f) => ({ faixa: String(f.faixa), n: Number(f.n) }));
+    vendas.push({ tk, config: c, ...resumir(c, tk, todos), conferencia: Number(conf.soma), porMeiaHora });
   }
   const [manuais] = await rodar(sql`select count(*) as n, coalesce(sum(valor), 0) as v from fin_lancamentos
     where evento_id = ${finEventoId} and tipo = 'receita' and categoria = 'Bilheteria' and origem <> ${ORIGEM}`);

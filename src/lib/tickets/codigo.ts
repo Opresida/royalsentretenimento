@@ -5,7 +5,7 @@ import { createHmac, randomInt } from 'node:crypto';
 
 const ALFABETO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
-function segredo(): string {
+export function segredo(): string {
   const s = process.env.TICKETS_SEGREDO?.trim();
   if (s) return s;
   if (process.env.NODE_ENV === 'production') throw new Error('TICKETS_SEGREDO não definido');

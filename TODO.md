@@ -81,7 +81,9 @@
 - [ ] Ligar o checkout no site (agenda, home, barra de ingressos) quando o Humberto quiser; hoje só pelo link direto e pelo sitemap
 - [ ] /produtores ainda fala em "split da Pagar.me" e prazos da Pagar.me: atualizar com o Humberto (o Asaas tem prazos diferentes)
 - [ ] Sandbox do Asaas: a chave Pix ficou "aguardando ativação" (Pix não testado no sandbox; testado na produção sem pagar)
-- [ ] Fase 2: ingresso com QR, leitor na portaria (marcar entrada e o saldo dos 50% na porta)
+- [x] 29/11/2026 · QR do ingresso (página do pedido + e-mail), portaria /portaria (vários celulares, entrada atômica, mesa por pessoa, saldo dos 50%), setores PISTA/MESA em tudo, portaria no Financeiro
+- [ ] Testar a câmera da /portaria num iPhone (Safari) e num Android (Chrome) de verdade antes de 06/12
+- [ ] Portaria offline (lista no aparelho) só se a internet da Nexus for ruim: hoje é só online, de propósito
 - [ ] Próximas edições da Varandinha: nova entrada em `src/data/tickets.ts` (ou virar cadastro no painel)
 - [ ] Revisão jurídica dos termos de compra (/termos#compra e #arrependimento)
 - [x] Checkout em prévia: /eventos/baile-das-bruxas/checkout (16/10), banner nos 3 tamanhos

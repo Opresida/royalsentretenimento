@@ -185,6 +185,7 @@ export const tkPedidos = pgTable('tk_pedidos', {
   ip: text('ip'),
   alerta: text('alerta'), // algo fora do normal para a Royals olhar (pago depois de expirar, valor diferente etc.)
   teste: boolean('teste').notNull().default(false), // pedido de teste: fora da aba e do Financeiro
+  entraram: integer('entraram').notNull().default(0), // pessoas que já passaram na portaria (0 até `pessoas`)
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId)]);
@@ -199,6 +200,17 @@ export const tkWebhookEventos = pgTable('tk_webhook_eventos', {
   payload: jsonb('payload'),
   recebidoEm: timestamp('recebido_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_webhook_evento_id').on(t.asaasEventoId)]);
+
+// portaria: cada entrada (ou saldo dos 50% recebido na porta) fica registrada, com o aparelho que leu
+// tipo: entrada · saldo · desfeita
+export const tkEntradas = pgTable('tk_entradas', {
+  id: serial('id').primaryKey(),
+  pedidoId: integer('pedido_id').notNull().references(() => tkPedidos.id, { onDelete: 'cascade' }),
+  tipo: text('tipo').notNull().default('entrada'),
+  pessoas: integer('pessoas').notNull().default(0),
+  dispositivo: text('dispositivo'),
+  em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('tk_entradas_pedido').on(t.pedidoId), index('tk_entradas_em').on(t.em)]);
 
 export type TkPedido = typeof tkPedidos.$inferSelect;
 

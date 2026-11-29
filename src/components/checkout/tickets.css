@@ -48,3 +48,16 @@
 .tk-codigo b { font-size: clamp(32px, 7vw, 44px); letter-spacing: .12em; color: var(--royal-ivory); font-variant-numeric: tabular-nums; }
 .tk-codigo span { font-size: 13px; color: var(--text-secondary); }
 .tk-info__dados--pedido { grid-template-columns: minmax(0, 1fr); }
+
+/* setor (PISTA / MESA): selo com a cor do setor */
+.tk-setor { display: inline-block; padding: 2px 8px; font-size: 11px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; vertical-align: middle; }
+.tk-setor--grande { margin-bottom: 8px; padding: 4px 12px; font-size: 15px; letter-spacing: .2em; }
+.tk-setor--enorme { padding: 8px 18px; font-size: clamp(22px, 6vw, 30px); letter-spacing: .12em; }
+.tk-selos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* QR do ingresso (pedido pago) */
+.tk-qr { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.tk-qr img { width: min(280px, 72vw); height: auto; background: #fff; padding: 8px; image-rendering: pixelated; }
+.tk-qr span { font-size: 14px; line-height: 1.45; color: var(--text-secondary); max-width: 420px; }
+.tk-qr small { font-size: 13px; color: #A8A59D; }
+.tk-qr__porta { font-size: 18px; color: var(--event-accent); }

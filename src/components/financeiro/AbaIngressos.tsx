@@ -6,6 +6,7 @@ import { alternarSaldoPorta, ligarVendas } from '@/app/financeiro/acoes-tickets'
 import { dataLonga, reais } from '@/lib/financeiro/dinheiro';
 import type { PainelIngressos } from '@/lib/tickets/financeiro';
 import { STATUS_PEDIDO } from '@/lib/tickets/validacao';
+import { SETORES, seloSetor, setorDe } from '@/data/tickets';
 
 const cod = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 const quando = (d: Date | null) => (d ? d.toLocaleString('pt-BR', { timeZone: 'America/Manaus', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—');
@@ -71,10 +72,10 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
 
               <div className="fin-tabela-rolo" style={{ marginTop: 20 }}>
                 <table className="fin-tabela fin-tabela--cartoes">
-                  <thead><tr><th>Produto</th><th>Vendidos</th><th>Pessoas</th><th>Preço cheio</th><th>Pago online</th><th>Líquido Asaas</th><th>Na porta</th></tr></thead>
+                  <thead><tr><th>Setor · produto</th><th>Vendidos</th><th>Pessoas</th><th>Preço cheio</th><th>Pago online</th><th>Líquido Asaas</th><th>Na porta</th></tr></thead>
                   <tbody>
                     {v.produtos.map((p) => (
-                      <tr key={p.id}><td>{p.nome} <small className="fin-sub">({reais(p.preco)})</small></td><td data-r="Vendidos">{p.qtd}</td><td data-r="Pessoas">{p.qtd * p.pessoas}</td><td data-r="Preço cheio">{reais(p.bruto)}</td><td data-r="Pago online">{reais(p.cobrado)}</td><td data-r="Líquido Asaas">{reais(p.liquido)}</td><td data-r="Na porta">{reais(p.naPorta - p.portaRecebida)}{p.portaRecebida ? <small className="fin-sub"> (+{reais(p.portaRecebida)} recebido)</small> : null}</td></tr>
+                      <tr key={p.id}><td><b className="fin-tk-setor" style={{ background: SETORES[setorDe(p.id)].cor, color: SETORES[setorDe(p.id)].texto }}>{setorDe(p.id)}</b> {p.nome} <small className="fin-sub">({reais(p.preco)})</small></td><td data-r="Vendidos">{p.qtd}</td><td data-r="Pessoas">{p.qtd * p.pessoas}</td><td data-r="Preço cheio">{reais(p.bruto)}</td><td data-r="Pago online">{reais(p.cobrado)}</td><td data-r="Líquido Asaas">{reais(p.liquido)}</td><td data-r="Na porta">{reais(p.naPorta - p.portaRecebida)}{p.portaRecebida ? <small className="fin-sub"> (+{reais(p.portaRecebida)} recebido)</small> : null}</td></tr>
                     ))}
                   </tbody>
                   <tfoot><tr><td>Total</td><td data-r="Vendidos">{v.produtos.reduce((s, p) => s + p.qtd, 0)}</td><td data-r="Pessoas">{v.pessoasPagas}</td><td data-r="Preço cheio">{reais(bruto)}</td><td data-r="Pago online">{reais(online)}</td><td data-r="Líquido Asaas">{reais(liquido)}</td><td data-r="Na porta">{reais(v.saldoPorta)}</td></tr></tfoot>
@@ -85,6 +86,26 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
               </p>
               {painel.bilheteriaManual.n ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 10 }}>Há {painel.bilheteriaManual.n} {painel.bilheteriaManual.n === 1 ? 'lançamento manual' : 'lançamentos manuais'} de Bilheteria ({reais(painel.bilheteriaManual.valor)}). Confira se não repete as vendas do site, que já entram sozinhas.</p> : null}
               {fechado ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 10 }}>Evento fechado: vendas e estornos novos não mudam mais os lançamentos. Reabra para atualizar.</p> : null}
+            </section>
+
+            <section className="fin-bloco">
+              <div className="fin-bloco__cab"><h2 className="fin-h2" style={{ fontSize: 14 }}>Portaria · {v.entraram} de {v.pessoasPagas} entraram</h2><a className="fin-mini" href="/portaria" target="_blank" rel="noreferrer">Abrir a portaria</a></div>
+              <div className="fin-tk-setores">{v.porSetor.map((s) => <div key={s.setor}><b className="fin-tk-setor" style={{ background: SETORES[s.setor].cor, color: SETORES[s.setor].texto }}>{s.setor}</b><span><b>{s.entraram}</b> de {s.vendidos} entraram</span></div>)}{v.entraramMistos ? <div><span className="fin-sub">+ {v.entraramMistos} de pedidos com pista e mesa juntos</span></div> : null}</div>
+              <div className="fin-tk-lotacao" aria-label={`${v.entraram} de ${v.pessoasPagas} pessoas entraram`}><i style={{ width: `${Math.min(100, (v.entraram / Math.max(1, v.pessoasPagas)) * 100)}%` }} /></div>
+              {v.porMeiaHora.length ? (
+                <div className="fin-tk-faixas" aria-label="Entradas por meia hora">
+                  {v.porMeiaHora.map((f) => {
+                    const max = Math.max(1, ...v.porMeiaHora.map((x) => x.n));
+                    return <div key={f.faixa}><i style={{ height: `${Math.max(4, (f.n / max) * 100)}%` }} /><b>{f.n}</b><small>{f.faixa.slice(6)}</small></div>;
+                  })}
+                </div>
+              ) : <p className="fin-sub" style={{ marginTop: 10 }}>Ninguém entrou ainda. As entradas aparecem aqui na hora, por meia hora.</p>}
+              {v.faltam.length && v.entraram > 0 ? (
+                <details className="fin-detalhes" style={{ marginTop: 12 }}>
+                  <summary className="fin-mini">Quem ainda não entrou ({v.faltam.reduce((s, p) => s + p.pessoas - p.entraram, 0)} {v.faltam.length === 1 ? 'pessoa' : 'pessoas'})</summary>
+                  <ul className="fin-historico" style={{ marginTop: 10 }}>{v.faltam.map((p) => <li key={p.id}><b>{cod(p.codigo)}</b> {p.nome} · {p.entraram}/{p.pessoas}{p.valorNaPorta && !p.saldoRecebido ? ` · falta pagar ${reais(p.valorNaPorta)} na porta` : ''}</li>)}</ul>
+                </details>
+              ) : null}
             </section>
 
             {v.pendentes.length ? (
@@ -107,13 +128,14 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
               {v.pedidos.length ? (
                 <div className="fin-tabela-rolo">
                   <table className="fin-tabela fin-tabela--cartoes fin-tk-pedidos">
-                    <thead><tr><th>Pedido</th><th>Itens</th><th>Situação</th><th>Pago</th><th>Na porta</th><th>Forma</th><th>Data</th></tr></thead>
+                    <thead><tr><th>Pedido</th><th>Setor</th><th>Itens</th><th>Situação</th><th>Pago</th><th>Na porta</th><th>Entrada</th><th>Forma</th><th>Data</th></tr></thead>
                     <tbody>
                       {v.pedidos.map((p) => {
                         const pagou = ['pago', 'chargeback'].includes(p.status);
                         return (
                           <tr key={p.id}>
                             <td><b>{cod(p.codigo)}</b> {p.nome}</td>
+                            <td data-r="Setor">{seloSetor(p.itens).map((s) => <b key={s.setor} className="fin-tk-setor" style={{ background: SETORES[s.setor].cor, color: SETORES[s.setor].texto, marginRight: 4 }}>{s.texto}</b>)}</td>
                             <td data-r="Itens">{p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(', ')}</td>
                             <td data-r="Situação"><span className={COR[p.status] ?? ''}>{STATUS_PEDIDO[p.status] ?? p.status}</span></td>
                             <td data-r="Pago">{pagou ? reais(p.valorCobrado) : '—'}</td>
@@ -126,6 +148,7 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
                                 </form>
                               ) : p.valorNaPorta ? reais(p.valorNaPorta) : '—'}
                             </td>
+                            <td data-r="Entrada">{pagou ? <span className={p.entraram >= p.pessoas ? 'verde' : p.entraram ? 'ambar' : ''}>{p.entraram}/{p.pessoas}{p.ultimaEntrada ? ` · ${quando(p.ultimaEntrada).slice(-5)}` : ''}</span> : '—'}</td>
                             <td data-r="Forma">{p.metodo === 'pix' ? 'Pix' : 'Cartão'}{p.modalidade === 'reserva50' ? ' · 50%' : ''}</td>
                             <td data-r="Data">{quando(p.pagoEm ?? p.criadoEm)}</td>
                           </tr>

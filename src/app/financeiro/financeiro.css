@@ -429,3 +429,15 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .fin-tk-soltos li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; border-top: 1px solid var(--border-subtle); }
 .fin-tk-soltos li > div { flex: 1 1 320px; min-width: 0; }
 .fin-tk-pedidos td:first-child b { margin-right: 6px; letter-spacing: .06em; }
+/* setor (PISTA / MESA) */
+.fin-tk-setor { display: inline-block; padding: 1px 6px; font-size: 10px; font-weight: 900; letter-spacing: .14em; white-space: nowrap; }
+.fin-tk-setores { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 12px; }
+.fin-tk-setores > div { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.fin-tk-setores span b { font-size: 18px; color: var(--text-primary); }
+
+/* portaria: entradas por meia hora (colunas) */
+.fin-tk-faixas { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin-top: 14px; overflow-x: auto; }
+.fin-tk-faixas div { position: relative; flex: 0 0 44px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; }
+.fin-tk-faixas i { display: block; width: 100%; background: var(--royal-gold); }
+.fin-tk-faixas b { font-size: 12px; color: var(--text-primary); order: -1; }
+.fin-tk-faixas small { font-size: 10px; color: var(--text-muted); }
