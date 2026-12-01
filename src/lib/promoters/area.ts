@@ -134,7 +134,7 @@ export async function vendasDoPromoter(p: PromoterSessao, eventoId: number, regr
   const linhas = await rodar(sql`
     select x.id, x.status, x.itens, x.total, x.nome, x.criado_em, x.expira_em, x.promoter_id, x.recrutador_id, pr.nome as vendedor
     from tk_pedidos x left join pr_promoters pr on pr.id = x.promoter_id
-    where x.evento_id = ${eventoId} and not x.teste and x.status <> 'cortesia'
+    where x.evento_id = ${eventoId} and not x.teste and x.convidado_de is null
       and (x.promoter_id = ${p.id} or (x.recrutador_id = ${p.id} and ${p.tipo === 'recrutador'}))
     order by x.criado_em desc, x.id desc`);
   return linhas.map((l) => {
