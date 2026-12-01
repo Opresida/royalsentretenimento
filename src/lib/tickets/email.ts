@@ -58,7 +58,7 @@ ${d.valorNaPorta > 0 ? `<tr><td style="padding:8px 28px 0;color:#C9C4B8;font-siz
   return { assunto: `Pedido ${codigoExibido(d.codigo)} confirmado · ${e.nome} ${dia}/${m}`, html, texto };
 }
 
-export async function enviarEmail(para: string, msg: { assunto: string; html: string; texto: string; qr?: string }) {
+export async function enviarEmail(para: string, msg: { assunto: string; html: string; texto: string; qr?: string; de?: string }) {
   const nodemailer = await import('nodemailer');
   const t = nodemailer.createTransport({
     host: process.env.TICKETS_SMTP_HOST || 'smtp.umbler.com',
@@ -69,7 +69,7 @@ export async function enviarEmail(para: string, msg: { assunto: string; html: st
   });
   // QR como imagem anexada e citada no corpo (cid): o Gmail bloqueia imagem em data URI
   const attachments = msg.qr ? [{ filename: 'ingresso-qr.png', content: await pngQr(msg.qr, 480), cid: 'qr-ingresso', contentType: 'image/png' }] : [];
-  return t.sendMail({ from: `Royals Tickets <${process.env.TICKETS_SMTP_USER}>`, to: para, subject: msg.assunto, html: msg.html, text: msg.texto, attachments });
+  return t.sendMail({ from: `${msg.de ?? 'Royals Tickets'} <${process.env.TICKETS_SMTP_USER}>`, to: para, subject: msg.assunto, html: msg.html, text: msg.texto, attachments });
 }
 
 export async function enviarConfirmacao(pedidoId: number) {

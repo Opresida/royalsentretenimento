@@ -172,7 +172,8 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
   }
   const { r, texto } = estado;
   const resta = (r.pessoas ?? 0) - (r.entraram ?? 0);
-  const quem = r.nome ? <p className="pt-quem">{r.nome}<small>{r.itens}</small></p> : null;
+  // convidado free da lista do promoter: a porta vê de quem é o convite (entrada sem valor)
+  const quem = r.nome ? <p className="pt-quem">{r.nome}<small>{r.convidadoDe ? `Convidado de ${r.convidadoDe}` : r.itens}</small></p> : null;
   const tag = r.teste ? <span className="pt-tag">PEDIDO DE TESTE</span> : null;
   // setor enorme, na cor do setor: a equipe manda a pessoa para a área certa de longe
   const unico = r.setores?.length === 1 ? r.setores[0] : null;

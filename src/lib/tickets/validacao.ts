@@ -43,6 +43,7 @@ export const cpfMascarado = (cpf: string) => { const s = digitos(cpf, 11); retur
 export const STATUS_PEDIDO: Record<string, string> = {
   pendente: 'Aguardando pagamento',
   pago: 'Pago',
+  cortesia: 'Convidado free',
   expirado: 'Expirado',
   cancelado: 'Cancelado',
   reembolsado: 'Reembolsado',

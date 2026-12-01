@@ -8,6 +8,7 @@ import { getDb, schema } from '@/db';
 import { metadeAgora, vendaAberta } from '@/data/tickets';
 import { carregarEvento, type EventoVenda } from './catalogo';
 import { promoterDoCodigo } from '@/lib/promoters/promoters';
+import { avisarEstorno } from '@/lib/promoters/avisos';
 import { clienteAsaas, criarCobranca, excluirCobranca, lerCobranca, qrPix, ErroAsaas, PAGO, type PagamentoAsaas } from './asaas';
 import { codigoValido, novoCodigo, referenciaAsaas } from './codigo';
 import { payloadQr } from './qr';
@@ -261,7 +262,8 @@ export async function processarAviso(aviso: Aviso): Promise<{ ignorado?: string;
         await liberar(p.id, ['pendente'], 'cancelado');
         break;
       case 'PAYMENT_REFUNDED':
-        await liberar(p.id, ['pago', 'chargeback'], 'reembolsado');
+        // fase 2 dos promoters: a venda sai da comissão e o promoter (e o recrutador da equipe) vê o aviso no painel
+        if (await liberar(p.id, ['pago', 'chargeback'], 'reembolsado')) await avisarEstorno(p.id, 'reembolso').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
         break;
       case 'PAYMENT_PARTIALLY_REFUNDED':
         await db.update(tkPedidos).set({ alerta: 'Reembolso parcial no Asaas: confira o valor.' }).where(eq(tkPedidos.id, p.id));
@@ -269,7 +271,7 @@ export async function processarAviso(aviso: Aviso): Promise<{ ignorado?: string;
       case 'PAYMENT_CHARGEBACK_REQUESTED':
       case 'PAYMENT_CHARGEBACK_DISPUTE':
       case 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL':
-        await trocarStatus(p.id, ['pago'], 'chargeback', `Chargeback: ${tipo}`);
+        if (await trocarStatus(p.id, ['pago'], 'chargeback', `Chargeback: ${tipo}`)) await avisarEstorno(p.id, 'contestacao').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
         break;
       case 'PAYMENT_RESTORED':
         await db.update(tkPedidos).set({ alerta: 'Cobrança restaurada no Asaas depois de excluída.' }).where(eq(tkPedidos.id, p.id));

@@ -1,5 +1,6 @@
 // Banco do Financeiro Royals (/financeiro e /socio). Pedido do Humberto em 25/11/2026.
 // Valores em centavos (inteiro). Cota e taxa percentual em pontos-base (5000 = 50%).
+import { sql } from 'drizzle-orm';
 import { bigint, boolean, index, integer, jsonb, numeric, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
 
 export const finAdmins = pgTable('fin_admins', {
@@ -172,6 +173,8 @@ export const tkEventos = pgTable('tk_eventos', {
   comboNoQr: boolean('combo_no_qr').notNull().default(false), // "combo retirado" na portaria (fase 1: só o campo)
   programaPromoters: boolean('programa_promoters').notNull().default(false),
   setorConvidadosId: integer('setor_convidados_id'), // setor dos convidados free +2 do programa (vale para todos)
+  // fase 2: quantos convidados free cada promoter pode pedir neste evento (0 = lista fechada)
+  convidadosLimite: integer('convidados_limite').notNull().default(2),
   contadores: jsonb('contadores').notNull().default({}),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
@@ -267,6 +270,8 @@ export const tkPedidos = pgTable('tk_pedidos', {
   promoterId: integer('promoter_id'),
   recrutadorId: integer('recrutador_id'), // recrutador da equipe naquele momento (o próprio, se a venda é dele)
   promoterCodigo: text('promoter_codigo'),
+  // fase 2: convidado free +2 (status 'cortesia', valor 0): o promoter que pediu. Nunca é venda, receita nem comissão.
+  convidadoDe: integer('convidado_de'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId)]);
@@ -311,9 +316,18 @@ export const prPromoters = pgTable('pr_promoters', {
   senhaHash: text('senha_hash'),
   convite: text('convite'),
   conviteExpira: timestamp('convite_expira', { withTimezone: true }),
+  // fase 2: "esqueci a senha" = link de uso único (guarda só o SHA-256 do token) com validade curta
+  redefinirHash: text('redefinir_hash'),
+  redefinirExpira: timestamp('redefinir_expira', { withTimezone: true }),
+  // fase 2: link de convite do RECRUTADOR para trazer influencers (entram direto na equipe dele, ativos)
+  conviteEquipe: text('convite_equipe'),
+  // de onde a pessoa veio: null/'admin' (cadastrada no painel) · 'link_recrutador' (pelo link de convite de um recrutador)
+  origem: text('origem'),
+  origemRecrutadorId: integer('origem_recrutador_id'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('pr_promoters_codigo').on(t.codigo), uniqueIndex('pr_promoters_convite').on(t.convite), index('pr_promoters_recrutador').on(t.recrutadorId)]);
+}, (t) => [uniqueIndex('pr_promoters_codigo').on(t.codigo), uniqueIndex('pr_promoters_convite').on(t.convite), index('pr_promoters_recrutador').on(t.recrutadorId),
+  uniqueIndex('pr_promoters_convite_equipe').on(t.conviteEquipe), uniqueIndex('pr_promoters_redefinir').on(t.redefinirHash)]);
 
 // histórico de troca de equipe (as vendas ficam no pedido; isto é só a trilha de quem mudou e quando)
 export const prTrocasEquipe = pgTable('pr_trocas_equipe', {
@@ -339,6 +353,41 @@ export const prPedidosCadastro = pgTable('pr_pedidos_cadastro', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// ——— Programa de promoters, fase 2 (01/12/2026) ———
+// Lista FREE +2: o promoter pede até `tk_eventos.convidados_limite` convidados por evento; o admin aprova ou recusa.
+// Aprovado = um pedido `cortesia` (valor 0, no setor dos convidados do evento) com QR para a portaria. Nunca é venda.
+// `vaga` (1..limite) + índice único parcial: dois pedidos ao mesmo tempo não passam do limite. status: aguardando · aprovado · recusado
+export const prConvidados = pgTable('pr_convidados', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
+  promoterId: integer('promoter_id').notNull().references(() => prPromoters.id, { onDelete: 'cascade' }),
+  nome: text('nome').notNull(),
+  email: text('email').notNull(),
+  vaga: integer('vaga').notNull(),
+  status: text('status').notNull().default('aguardando'),
+  pedidoId: integer('pedido_id'), // tk_pedidos (cortesia) criado na aprovação
+  decididoEm: timestamp('decidido_em', { withTimezone: true }),
+  decididoPor: integer('decidido_por'),
+  emailEnviadoEm: timestamp('email_enviado_em', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index('pr_convidados_evento').on(t.eventoId, t.status),
+  uniqueIndex('pr_convidados_vaga').on(t.eventoId, t.promoterId, t.vaga).where(sql`status in ('aguardando', 'aprovado')`),
+  uniqueIndex('pr_convidados_email').on(t.eventoId, t.email).where(sql`status in ('aguardando', 'aprovado')`),
+]);
+
+// avisos no painel do promoter (venda reembolsada ou contestada saiu da comissão). Um por pedido/promoter/tipo.
+export const prAvisos = pgTable('pr_avisos', {
+  id: serial('id').primaryKey(),
+  promoterId: integer('promoter_id').notNull().references(() => prPromoters.id, { onDelete: 'cascade' }),
+  pedidoId: integer('pedido_id').notNull(),
+  tipo: text('tipo').notNull(), // reembolso · contestacao
+  texto: text('texto').notNull(),
+  lidoEm: timestamp('lido_em', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('pr_avisos_unico').on(t.promoterId, t.pedidoId, t.tipo), index('pr_avisos_promoter').on(t.promoterId)]);
+
+export type PrConvidado = typeof prConvidados.$inferSelect;
 export type TkPedido = typeof tkPedidos.$inferSelect;
 export type TkEvento = typeof tkEventos.$inferSelect;
 export type TkSetor = typeof tkSetores.$inferSelect;

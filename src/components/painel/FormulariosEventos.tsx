@@ -204,7 +204,7 @@ export function FormProduto({ eventoId, setorId, produto }: { eventoId: number; 
   );
 }
 
-export function FormPrograma({ eventoId, ligado, setorConvidadosId, setores }: { eventoId: number; ligado: boolean; setorConvidadosId: number | null; setores: { id: number; nome: string }[] }) {
+export function FormPrograma({ eventoId, ligado, setorConvidadosId, setores, convidadosLimite }: { eventoId: number; ligado: boolean; setorConvidadosId: number | null; setores: { id: number; nome: string }[]; convidadosLimite: number }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(salvarPrograma, null);
   return (
     <form onSubmit={enviarSemLimpar(acao)} className="pn-form" style={{ maxWidth: 720 }}>
@@ -216,6 +216,10 @@ export function FormPrograma({ eventoId, ligado, setorConvidadosId, setores }: {
           {setores.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
         </select>
         <small>Vale igual para todos os influencers e recrutadores deste evento, e é informado a todos.</small>
+      </label>
+      <label className="fin-campo"><span>Convidados free por promoter</span>
+        <input type="number" name="convidadosLimite" defaultValue={convidadosLimite} min={0} max={20} step={1} inputMode="numeric" required style={{ maxWidth: 140 }} />
+        <small>Quantos convidados cada influencer e recrutador pode pôr na lista deste evento (o padrão é 2). 0 = lista fechada.</small>
       </label>
       <Aviso e={e} />
       <div><button className="botao botao--sm" disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar programa'}</button></div>

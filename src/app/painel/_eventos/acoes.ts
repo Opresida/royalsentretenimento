@@ -159,7 +159,7 @@ async function copiarEstrutura(origemId: number, destinoId: number) {
   }
   // programa de promoters e setor dos convidados acompanham (o setor é o equivalente no evento novo)
   const setorConv = o.setorConvidadosId ? mapaSetor.get(o.setorConvidadosId) ?? null : null;
-  await db.update(tkEventos).set({ programaPromoters: o.programaPromoters, setorConvidadosId: setorConv, comboNoQr: o.comboNoQr }).where(eq(tkEventos.id, destinoId));
+  await db.update(tkEventos).set({ programaPromoters: o.programaPromoters, setorConvidadosId: setorConv, comboNoQr: o.comboNoQr, convidadosLimite: o.convidadosLimite }).where(eq(tkEventos.id, destinoId));
   return setores.length;
 }
 
@@ -350,6 +350,8 @@ export async function salvarPrograma(_: Estado, f: FormData): Promise<Estado> {
   const eventoId = Number(txt(f, 'eventoId'));
   const ligado = marcado(f, 'programaPromoters');
   const setorConvidadosId = Number(txt(f, 'setorConvidadosId')) || null;
+  const convidadosLimite = Number(txt(f, 'convidadosLimite') || '2');
+  if (!Number.isInteger(convidadosLimite) || convidadosLimite < 0 || convidadosLimite > 20) return { erro: 'Convidados por promoter: um número de 0 a 20.' };
   const db = await getDb();
   const [ev] = await db.select().from(tkEventos).where(eq(tkEventos.id, eventoId)).limit(1);
   if (!ev?.cadastrado) return { erro: 'Evento não encontrado.' };
@@ -357,8 +359,8 @@ export async function salvarPrograma(_: Estado, f: FormData): Promise<Estado> {
     const [s] = await db.select({ id: tkSetores.id }).from(tkSetores).where(and(eq(tkSetores.id, setorConvidadosId), eq(tkSetores.eventoId, eventoId))).limit(1);
     if (!s) return { erro: 'Escolha um setor deste evento.' };
   }
-  await db.update(tkEventos).set({ programaPromoters: ligado, setorConvidadosId, atualizadoEm: new Date() }).where(eq(tkEventos.id, eventoId));
-  await registrar(admin, 'tk_programa_promoters', { eventoId, ligado, setorConvidadosId });
+  await db.update(tkEventos).set({ programaPromoters: ligado, setorConvidadosId, convidadosLimite, atualizadoEm: new Date() }).where(eq(tkEventos.id, eventoId));
+  await registrar(admin, 'tk_programa_promoters', { eventoId, ligado, setorConvidadosId, convidadosLimite });
   atualizar(eventoId);
   return { ok: ligado ? 'Programa de promoters ligado neste evento.' : 'Programa de promoters desligado neste evento.' };
 }

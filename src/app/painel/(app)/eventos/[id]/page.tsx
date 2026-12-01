@@ -61,8 +61,8 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
       {aba === 'programa' ? (
         <div className="fin-bloco">
           <div className="fin-bloco__cab"><h2 className="fin-h2">Programa de promoters neste evento</h2></div>
-          <FormPrograma eventoId={ev.id} ligado={ev.programaPromoters} setorConvidadosId={ev.setorConvidadosId} setores={setoresSimples} />
-          <p className="pn-dica" style={{ marginTop: 18 }}>A comissão é por produto, na aba Setores e produtos. Painéis do influencer e do recrutador, ranking, fechamento das comissões e a lista free +2 chegam nas próximas fases.</p>
+          <FormPrograma eventoId={ev.id} ligado={ev.programaPromoters} setorConvidadosId={ev.setorConvidadosId} setores={setoresSimples} convidadosLimite={ev.convidadosLimite} />
+          <p className="pn-dica" style={{ marginTop: 18 }}>A comissão é por produto, na aba Setores e produtos. Os promoters veem o link, a comissão e as vendas no painel deles (/painel/promoters); a fila da lista free +2 fica em Promoters › Lista free +2. Fechamento das comissões e bônus chegam nas próximas fases.</p>
         </div>
       ) : null}
 

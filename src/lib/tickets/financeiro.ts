@@ -56,13 +56,14 @@ type PedidoLinha = {
   entraram: number; primeiraEntrada: Date | null; ultimaEntrada: Date | null;
 };
 
+// convidados free do programa de promoters (status 'cortesia', valor 0) ficam fora: não são venda nem receita
 async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
   const r = await rodar(sql`
     select id, codigo, status, itens, pessoas, modalidade, metodo, total, valor_cobrado, valor_na_porta, valor_liquido, saldo_recebido_em,
       nome, cpf, email, telefone, criado_em, pago_em, expira_em, asaas_status, alerta, teste, asaas_pagamento_id, entraram,
       (select min(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as primeira,
       (select max(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as ultima
-    from tk_pedidos where evento_id = ${tkId} order by id desc`);
+    from tk_pedidos where evento_id = ${tkId} and status <> 'cortesia' order by id desc`);
   return r.map((l) => ({
     id: Number(l.id), codigo: String(l.codigo), status: String(l.status), itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[],
     pessoas: Number(l.pessoas), modalidade: String(l.modalidade), metodo: String(l.metodo), total: Number(l.total), valorCobrado: Number(l.valor_cobrado),

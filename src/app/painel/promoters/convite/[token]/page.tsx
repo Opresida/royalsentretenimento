@@ -19,6 +19,8 @@ export default async function ConvitePromoter({ params }: { params: Promise<{ to
     <div className="fin">
       <main className="fin-entrar">
         <div className="fin-entrar__caixa">
+          {/* SVG do logo: o next/image não ganha nada aqui */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/marca/royals-gold-transparent.svg" alt="Royals Entretenimento" />
           {valido ? (
             <>

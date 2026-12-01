@@ -8,6 +8,9 @@ import { redirect } from 'next/navigation';
 import { getDb, schema } from '@/db';
 import { exigirAdmin, hashSenha, novoTokenSocio, type Admin } from '@/lib/financeiro/auth';
 import { normalizarCodigo } from '@/lib/promoters/promoters';
+import { gravarSessaoPromoter } from '@/lib/promoters/auth';
+import { aprovarConvidado, cancelarConvidado, recusarConvidado } from '@/lib/promoters/convidados';
+import { enviarEmailConvidado } from '@/lib/promoters/email';
 
 const { prPromoters, prTrocasEquipe, finHistorico } = schema;
 export type Estado = { erro?: string; ok?: string } | null;
@@ -123,10 +126,68 @@ export async function definirSenhaPromoter(_: Estado, f: FormData): Promise<Esta
   const db = await getDb();
   const [p] = await db.select().from(prPromoters).where(eq(prPromoters.convite, convite)).limit(1);
   if (!p || p.status === 'desligado' || !p.conviteExpira || p.conviteExpira.getTime() < Date.now()) return { erro: 'Este link expirou ou já foi usado. Peça um novo à Royals.' };
-  const [ok] = await db.update(prPromoters).set({ senhaHash: await hashSenha(senha), convite: null, conviteExpira: null, atualizadoEm: new Date() })
+  const senhaHash = await hashSenha(senha);
+  const [ok] = await db.update(prPromoters).set({ senhaHash, convite: null, conviteExpira: null, atualizadoEm: new Date() })
     .where(and(eq(prPromoters.id, p.id), eq(prPromoters.convite, convite))).returning({ id: prPromoters.id });
   if (!ok) return { erro: 'Este link expirou ou já foi usado. Peça um novo à Royals.' };
   await db.insert(finHistorico).values({ eventoId: null, adminId: null, acao: 'promoter_senha_definida', detalhe: { id: p.id } as never });
-  // o link deixou de valer: vai para a página de confirmação (o painel do promoter é de uma fase seguinte)
+  // fase 2: o link deixou de valer e o promoter ativo já entra no painel dele (pausado vai para a confirmação)
+  if (p.status === 'ativo') {
+    await gravarSessaoPromoter(p.id, senhaHash);
+    redirect('/painel/promoters?bemvindo=1');
+  }
   redirect('/painel/promoters/senha-criada');
+}
+
+// ——— lista FREE +2 (fase 2): fila por evento, só admin ———
+const voltarFila = (eventoId: number, msg: string, tipo: 'ok' | 'erro') =>
+  redirect(`/painel/promoters/gestao?aba=free&evento=${eventoId}&${tipo}=${encodeURIComponent(msg)}#fila`);
+
+async function mandarEmail(id: number): Promise<string> {
+  try {
+    const r = await enviarEmailConvidado(id);
+    return r === 'enviado' ? 'E-mail com o QR enviado.' : r === 'salvo' ? 'E-mail com o QR montado (teste local: salvo em .data/emails, nada foi enviado).' : r === 'ja_enviado' ? 'O e-mail já tinha sido enviado.' : 'O envio de e-mail está desligado (TICKETS_EMAIL): mande o QR por outro meio.';
+  } catch (e) {
+    console.error('[promoters] e-mail do convidado', e instanceof Error ? e.message : e);
+    return 'O e-mail falhou: use "Reenviar e-mail".';
+  }
+}
+
+export async function aprovarConvidadoAcao(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await aprovarConvidado(id, admin.id);
+  if (r.erro) voltarFila(eventoId, r.erro, 'erro');
+  await registrar(admin, 'convidado_aprovado', { id, eventoId });
+  const email = await mandarEmail(id);
+  atualizar();
+  voltarFila(eventoId, `${r.ok} ${email}`, 'ok');
+}
+
+export async function recusarConvidadoAcao(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await recusarConvidado(id, admin.id);
+  if (r.ok) await registrar(admin, 'convidado_recusado', { id, eventoId });
+  atualizar();
+  voltarFila(eventoId, r.ok ?? r.erro ?? '', r.ok ? 'ok' : 'erro');
+}
+
+export async function cancelarConvidadoAcao(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await cancelarConvidado(id, admin.id);
+  if (r.ok) await registrar(admin, 'convidado_cancelado', { id, eventoId });
+  atualizar();
+  voltarFila(eventoId, r.ok ?? r.erro ?? '', r.ok ? 'ok' : 'erro');
+}
+
+export async function reenviarEmailConvidadoAcao(f: FormData) {
+  await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const eventoId = Number(txt(f, 'eventoId'));
+  voltarFila(eventoId, await mandarEmail(id), 'ok');
 }
