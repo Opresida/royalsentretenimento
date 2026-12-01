@@ -207,9 +207,9 @@ export default function Home() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className="chamada__pessoa" src="/pessoas/promoters-640.webp" srcSet="/pessoas/promoters-640.webp 423w, /pessoas/promoters-1100.webp 727w" sizes="(max-width: 720px) 230px, 320px" alt="" loading="lazy" width={423} height={640} />
             <div className="pilha" style={{ gap: 16 }}>
-              <span className="rotulo-texto surge">Promoters</span>
+              <span className="rotulo-texto surge">Seja promoter · Royals Club</span>
               <h2 className="h1"><span className="sobe"><span>A coroa também é sua</span></span></h2>
-              <p className="lead surge">Quem leva a galera faz parte da noite. O programa de promoters da Royals está chegando.</p>
+              <p className="lead surge">Quem leva a galera faz parte da noite. Link exclusivo, comissão por ingresso, entrada free + 2 e bônus para a equipe campeã.</p>
             </div>
             <div className="surge"><Botao href="/promoters" tamanho="lg">Quero ser promoter</Botao></div>
           </Revela>
