@@ -27,6 +27,17 @@ const digitos = (v: string) => v.replace(/\D/g, '');
 const emailOk = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) && v.length <= 120;
 const MIN_SENHA = 10;
 
+// tentativas ERRADAS de login por IP (por instância do servidor). Conta só as falhas: vários promoters na mesma rede
+// (o Wi-Fi do evento) entrando certo não se bloqueiam; 10 erros em 10 minutos travam aquele IP por um tempo.
+const FALHAS_MAX = 10, FALHAS_JANELA = 10 * 60000;
+const falhas = new Map<string, number[]>();
+const recentes = (k: string) => (falhas.get(k) ?? []).filter((t) => Date.now() - t < FALHAS_JANELA);
+const bloqueado = (k: string) => recentes(k).length >= FALHAS_MAX;
+function falhou(k: string) {
+  if (falhas.size > 5000) falhas.clear();
+  falhas.set(k, [...recentes(k), Date.now()]);
+}
+
 /** candidatos pelo identificador: e-mail (igual) ou celular (últimos 10 dígitos; a senha desempata) */
 async function candidatos(identificador: string) {
   const db = await getDb();
@@ -41,13 +52,14 @@ async function candidatos(identificador: string) {
 export async function entrarPromoter(_: Estado, f: FormData): Promise<Estado> {
   const quem = txt(f, 'identificador');
   const senha = String(f.get('senha') ?? '');
-  if (limite(`pr-login:${await ip()}`, 10, 10 * 60000)) { await freio(); return { erro: 'Muitas tentativas. Espere alguns minutos e tente de novo.' }; }
+  const chave = `pr-login:${await ip()}`;
+  if (bloqueado(chave)) { await freio(); return { erro: 'Muitas tentativas erradas. Espere alguns minutos e tente de novo.' }; }
   if (!quem || !senha) return { erro: 'Preencha o celular (ou e-mail) e a senha.' };
   let achado: Awaited<ReturnType<typeof candidatos>>[number] | null = null;
   for (const c of await candidatos(quem)) {
     if (c.senhaHash && (await conferirSenha(senha, c.senhaHash))) { achado = c; break; }
   }
-  if (!achado) { await freio(); return { erro: 'Celular/e-mail ou senha incorretos.' }; }
+  if (!achado) { falhou(chave); await freio(); return { erro: 'Celular/e-mail ou senha incorretos.' }; }
   // status só aparece para quem acertou a senha (não revela quem tem cadastro)
   if (achado.status === 'pausado') return { erro: 'Seu acesso está pausado. Fale com a Royals.' };
   if (achado.status !== 'ativo') return { erro: 'Seu acesso ao programa foi encerrado. Fale com a Royals.' };
