@@ -89,6 +89,7 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - Correção do Humberto (01/12): o SETOR DOS CONVIDADOS free +2 é definido POR EVENTO (vale para todos os promoters daquele evento), não por influencer.
 - Fase 1 entregue na branch `promoters-fase1` (não publicada): /painel com menu (o Financeiro foi para /painel/financeiro), eventos pelo painel, comissão por produto (só cadastro), gestão de promoters com convite, link `?p=` gravando promoter e recrutador no pedido. A Varandinha foi copiada para o banco com os mesmos ids, preços e setores (migration 0007).
 - Fora da fase 1: painéis do promoter, ranking, fechamento de comissão, aba Promoters do Financeiro, lista free +2, bônus e a página pública /promoters.
+- Regras confirmadas no E2E (01/12): lote que fechou por quantidade não reabre; cartão só a partir de R$ 5,00 (Asaas); na portaria, ingresso só vale no dia do evento (e na madrugada seguinte).
 - Nada inventado: nenhum evento, preço ou comissão real foi cadastrado; os valores de comissão ficam vazios até o admin preencher.
 
 ## Financeiro Royals (25–26/11/2026)

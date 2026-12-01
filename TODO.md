@@ -97,6 +97,8 @@
 - [ ] Depois de publicar: entrar no /painel/eventos e conferir a Varandinha (mesmos produtos/preços) e o resumo de vendidos; ligar o programa de promoters só nos eventos que o Humberto pedir e preencher as comissões
 - [ ] Próximas edições da Varandinha: criar pelo /painel/eventos com "Duplicar de outro evento" (não mais em `src/data/tickets.ts`)
 - [ ] Fase 2: painel do influencer e do recrutador (login com a senha do convite), ranking e mural; fase 3: aba Promoters no Financeiro + fechamento de comissões; lista free +2 com e-mail/QR; bônus; página pública /promoters com regras e "Quero ser promoter" (pedidos de cadastro já têm tabela)
+- [x] 01/12/2026 · E2E completo da fase 1 (login, eventos, promoters, checkout e venda no sandbox, portaria, Varandinha, Financeiro): 4 correções commitadas na branch (formulário que apagava no erro, lote que reabria, mínimo de R$ 5 no cartão, portaria aceitando ingresso de outra data)
+- [ ] Portaria: hoje o ingresso de outra data aparece como "OUTRO EVENTO". Se a Royals quiser abrir a porta antes da meia-noite do dia anterior ou ter várias portas de eventos diferentes no mesmo dia, criar a escolha do evento na /portaria
 - [ ] "Combo retirado no QR" na portaria (hoje só o campo do evento)
 - [ ] O título das páginas do /painel no mesmo segmento do layout não pega o modelo "· Painel Royals" (detalhe de metadata, sem efeito no uso)
 - [ ] Lint: 3 erros antigos de `<a>` interno em /privacidade, /produtores e /termos (não mexidos nesta fase)
