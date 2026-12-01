@@ -47,7 +47,9 @@ export function limite(chave: string, max: number, janelaMs: number): boolean {
 
 // ——— leitura e entrada ———
 export type Situacao =
-  | 'liberado' | 'ja_entrou' | 'falta_pagar' | 'invalido' | 'nao_encontrado' | 'pendente' | 'cancelado' | 'reembolsado' | 'contestado' | 'outro';
+  | 'liberado' | 'ja_entrou' | 'falta_pagar' | 'invalido' | 'nao_encontrado' | 'pendente' | 'cancelado' | 'reembolsado' | 'contestado' | 'outro'
+  // fase 1 dos promoters: com vários eventos no painel, o ingresso de OUTRA data não entra (ex.: o da Varandinha da semana passada)
+  | 'outro_evento';
 
 export type Resultado = {
   situacao: Situacao;
@@ -63,14 +65,26 @@ export type Resultado = {
   teste?: boolean;
   viaQr?: boolean;
   setores?: { setor: Setor; texto: string; cor: string; corTexto: string }[];
+  /** evento do pedido (nome e data), para a porta conferir */
+  evento?: { nome: string; data: string | null };
 };
 
-type Linha = { id: number; codigo: string; status: string; nome: string; itens: ItemPedido[]; pessoas: number; entraram: number; naPorta: number; saldoRecebido: boolean; teste: boolean };
+type Linha = { id: number; codigo: string; status: string; nome: string; itens: ItemPedido[]; pessoas: number; entraram: number; naPorta: number; saldoRecebido: boolean; teste: boolean; evento: { nome: string; data: string | null } };
+
+/** data de hoje em Manaus (AAAA-MM-DD), com deslocamento em dias */
+function diaManaus(deslocamento = 0): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date(Date.now() + deslocamento * 864e5));
+}
+/** o ingresso vale na porta no dia do evento e na madrugada seguinte (evento que vira a noite). Evento sem data = não confere. */
+export const eventoDeHoje = (data: string | null) => !data || data === diaManaus(0) || data === diaManaus(-1);
 
 async function lerPedido(codigo: string): Promise<Linha | null> {
-  const [l] = await rodar(sql`select id, codigo, status, nome, itens, pessoas, entraram, valor_na_porta, saldo_recebido_em, teste from tk_pedidos where codigo = ${codigo}`);
+  const [l] = await rodar(sql`select p.id, p.codigo, p.status, p.nome, p.itens, p.pessoas, p.entraram, p.valor_na_porta, p.saldo_recebido_em, p.teste,
+      coalesce(e.nome, e.slug) as evento_nome, e.data as evento_data
+    from tk_pedidos p join tk_eventos e on e.id = p.evento_id where p.codigo = ${codigo}`);
   if (!l) return null;
   return {
+    evento: { nome: String(l.evento_nome), data: l.evento_data ? String(l.evento_data) : null },
     id: Number(l.id), codigo: String(l.codigo), status: String(l.status), nome: String(l.nome),
     itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[], pessoas: Number(l.pessoas), entraram: Number(l.entraram),
     naPorta: Number(l.valor_na_porta), saldoRecebido: l.saldo_recebido_em != null, teste: l.teste === true || l.teste === 't',
@@ -83,7 +97,7 @@ async function ultimaEntrada(pedidoId: number) {
 }
 
 function base(p: Linha): Resultado {
-  return { codigo: p.codigo, nome: p.nome, itens: p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(' + '), pessoas: p.pessoas, entraram: p.entraram, naPorta: p.naPorta, saldoRecebido: p.saldoRecebido, teste: p.teste, setores: seloSetor(p.itens), situacao: 'outro' };
+  return { codigo: p.codigo, nome: p.nome, itens: p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(' + '), pessoas: p.pessoas, entraram: p.entraram, naPorta: p.naPorta, saldoRecebido: p.saldoRecebido, teste: p.teste, setores: seloSetor(p.itens), evento: p.evento, situacao: 'outro' };
 }
 
 /** entrada atômica de n pessoas: só passa se pago, se cabe no pedido e se o saldo dos 50% já foi recebido */
@@ -141,6 +155,7 @@ export async function ler(texto: string, dispositivo: string, opcoes: { entrar?:
   if (p.status === 'reembolsado') return { ...r, situacao: 'reembolsado' };
   if (p.status === 'chargeback') return { ...r, situacao: 'contestado' };
   if (p.status !== 'pago') return { ...r, situacao: 'outro' };
+  if (!eventoDeHoje(p.evento.data)) return { ...r, situacao: 'outro_evento' };
   if (p.naPorta > 0 && !p.saldoRecebido) return { ...r, situacao: 'falta_pagar' };
   if (p.entraram >= p.pessoas) return { ...r, situacao: 'ja_entrou', ultima: await ultimaEntrada(p.id) };
   const n = Math.max(1, Math.min(opcoes.entrar ?? 1, p.pessoas - p.entraram));
@@ -161,6 +176,7 @@ export async function agir(texto: string, acao: string, dispositivo: string, qua
   const p = await lerPedido(ent.codigo);
   if (!p) return { situacao: 'nao_encontrado' };
   if (acao === 'saldo') {
+    if (!eventoDeHoje(p.evento.data)) return { ...base(p), situacao: 'outro_evento' };
     await registrarSaldo(p.id, dispositivo);
     const { sincronizarFinanceiro } = await import('./financeiro');
     const [ev] = await rodar(sql`select evento_id from tk_pedidos where id = ${p.id}`);
@@ -182,6 +198,9 @@ export async function agir(texto: string, acao: string, dispositivo: string, qua
 
 /** placar da porta: entraram / vendidos (pedidos pagos reais) */
 export async function placar(): Promise<{ entraram: number; vendidos: number }> {
-  const [l] = await rodar(sql`select coalesce(sum(entraram), 0) as e, coalesce(sum(pessoas), 0) as v from tk_pedidos where status = 'pago' and not teste`);
+  // só os eventos de hoje (e da madrugada de ontem): com vários eventos no painel, o placar é o da noite
+  const [l] = await rodar(sql`select coalesce(sum(p.entraram), 0) as e, coalesce(sum(p.pessoas), 0) as v
+    from tk_pedidos p join tk_eventos ev on ev.id = p.evento_id
+    where p.status = 'pago' and not p.teste and (ev.data is null or ev.data in (${diaManaus(0)}, ${diaManaus(-1)}))`);
   return { entraram: Number(l.e), vendidos: Number(l.v) };
 }

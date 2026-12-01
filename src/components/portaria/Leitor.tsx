@@ -133,7 +133,7 @@ export function Leitor({ dispositivo, sair }: { dispositivo: string; sair: () =>
   return (
     <main className="pt">
       <header className="pt-topo">
-        <div><b>Portaria · Varandinha</b><small>{dispositivo}</small></div>
+        <div><b>Portaria · Royals Tickets</b><small>{dispositivo}</small></div>
         <div className="pt-placar" aria-live="polite">{placar ? <><b>{placar.entraram}</b>/{placar.vendidos}<small>entraram</small></> : '…'}</div>
         <form action={sair}><button className="pt-sair">Sair</button></form>
       </header>
@@ -183,6 +183,8 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
       </span>
     ))}</div>
   ) : null;
+  const dataBr = (d: string | null) => (d ? d.split('-').reverse().slice(0, 2).join('/') : '');
+  const evento = r.evento ? <p className="pt-evento">{r.evento.nome}{r.evento.data ? ` · ${dataBr(r.evento.data)}` : ''}</p> : null;
   const contagem = r.pessoas ? <p className="pt-contagem"><b>{r.entraram}</b> de {r.pessoas} {r.pessoas === 1 ? 'pessoa entrou' : 'pessoas entraram'}</p> : null;
   let tom = 'erro', titulo = 'INVÁLIDO', corpo: React.ReactNode = null, botoes: React.ReactNode = null;
   switch (r.situacao) {
@@ -209,6 +211,7 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
     case 'reembolsado': titulo = 'REEMBOLSADO'; corpo = quem; break;
     case 'contestado': titulo = 'CONTESTADO'; corpo = <>{quem}<p>Pagamento em contestação (chargeback). Chame a produção.</p></>; break;
     case 'nao_encontrado': titulo = 'INVÁLIDO'; corpo = <p>Pedido não encontrado.</p>; break;
+    case 'outro_evento': titulo = 'OUTRO EVENTO'; corpo = <>{quem}<p>Este ingresso é de {r.evento?.nome}{r.evento?.data ? `, ${dataBr(r.evento.data)}` : ''}. Não vale hoje.</p></>; break;
     case 'outro': tom = 'aviso'; titulo = 'CONFIRA'; corpo = <>{quem}{contagem}</>; botoes = resta > 0 ? <button className="pt-botao" disabled={ocupado} onClick={() => acao(texto, 'mais')}>Liberar 1 pessoa</button> : null; break;
     default: corpo = <p>QR ou código inválido (não é da Royals Tickets ou foi alterado).</p>;
   }
@@ -217,6 +220,7 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
       {tag}
       {setor}
       <strong>{titulo}</strong>
+      {r.situacao !== 'outro_evento' ? evento : null}
       {corpo}
       <div className="pt-acoes">{botoes}<button className="pt-botao pt-botao--claro" onClick={proximo}>Próximo</button></div>
     </div>

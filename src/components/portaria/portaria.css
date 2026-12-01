@@ -55,3 +55,4 @@ body:has(.pt) .topo, body:has(.pt) .rodape, body:has(.pt) .barra-ingressos { dis
 .pt-painel .pt-botao--ouro { background: #fff; color: #3D2500; border-color: #fff; }
 .pt-painel .pt-botao--claro { background: #fff; color: #050505; border-color: #fff; }
 .pt-tag { align-self: center; padding: 4px 10px; background: #000; color: #FFD35C; font-size: 12px; font-weight: 800; letter-spacing: .2em; }
+.pt-evento { font-size: 15px !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .85; }
