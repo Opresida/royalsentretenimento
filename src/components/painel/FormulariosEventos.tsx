@@ -1,5 +1,6 @@
 'use client';
 // Formulários do /painel/eventos: dados do evento, setores, produtos (lotes e comissão), programa de promoters e duplicar.
+import { enviarSemLimpar } from './enviar';
 import { useActionState, useState } from 'react';
 import { duplicarDeOutro, salvarEventoVenda, salvarPrograma, salvarProduto, salvarSetor, type Estado } from '@/app/painel/_eventos/acoes';
 
@@ -37,7 +38,7 @@ export function FormEventoVenda({ ev, edicoes, duplicaveis, temPedidos }: { ev: 
   const sugerido = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   const lineup = Array.isArray(ev.lineup) ? (ev.lineup as { grupo: string; nomes: string[] }[]).map((g) => `${g.grupo}: ${g.nomes.join(', ')}`).join('\n') : '';
   return (
-    <form action={acao} className="pn-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form">
       {ev.id ? <input type="hidden" name="id" value={ev.id} /> : null}
       <div className="pn-grade pn-grade--2">
         <label className="fin-campo"><span>Nome do evento</span><input name="nome" value={nome} onChange={(x) => { setNome(x.target.value); }} required maxLength={80} /></label>
@@ -93,7 +94,7 @@ export function FormDuplicar({ id, opcoes }: { id: number; opcoes: Dup[] }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(duplicarDeOutro, null);
   if (!opcoes.length) return null;
   return (
-    <form action={acao} className="pn-form" style={{ maxWidth: 640 }}>
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form" style={{ maxWidth: 640 }}>
       <input type="hidden" name="id" value={id} />
       <label className="fin-campo"><span>Duplicar de outro evento</span>
         <select name="origem" defaultValue="" required>
@@ -112,7 +113,7 @@ type SetorForm = { id?: number; nome?: string; capacidade?: number | null; cor?:
 export function FormSetor({ eventoId, setor }: { eventoId: number; setor?: SetorForm }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(salvarSetor, null);
   return (
-    <form action={acao} className="pn-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form">
       <input type="hidden" name="eventoId" value={eventoId} />
       {setor?.id ? <input type="hidden" name="id" value={setor.id} /> : null}
       <div className="pn-grade pn-grade--3">
@@ -156,7 +157,7 @@ export function FormProduto({ eventoId, setorId, produto }: { eventoId: number; 
   );
   const muda = (i: number, k: keyof LoteLinha, v: string) => setLotes((ls) => ls.map((l, j) => (j === i ? { ...l, [k]: v } : l)));
   return (
-    <form action={acao} className="pn-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form">
       <input type="hidden" name="eventoId" value={eventoId} />
       <input type="hidden" name="setorId" value={setorId} />
       {produto?.id ? <input type="hidden" name="id" value={produto.id} /> : null}
@@ -206,7 +207,7 @@ export function FormProduto({ eventoId, setorId, produto }: { eventoId: number; 
 export function FormPrograma({ eventoId, ligado, setorConvidadosId, setores }: { eventoId: number; ligado: boolean; setorConvidadosId: number | null; setores: { id: number; nome: string }[] }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(salvarPrograma, null);
   return (
-    <form action={acao} className="pn-form" style={{ maxWidth: 720 }}>
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form" style={{ maxWidth: 720 }}>
       <input type="hidden" name="eventoId" value={eventoId} />
       <label className="fin-check"><input type="checkbox" name="programaPromoters" defaultChecked={ligado} /><span>Programa de promoters neste evento<small>Ligado, o link de cada promoter (?p=CODIGO) grava a venda no pedido e o checkout mostra &quot;Você veio pelo convite de…&quot;.</small></span></label>
       <label className="fin-campo"><span>Setor dos convidados free +2</span>

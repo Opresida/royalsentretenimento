@@ -18,7 +18,7 @@ const ERROS: Record<string, string> = {
 const comTxt = (tipo: string | null, valor: number | null) => (tipo && valor != null ? (tipo === 'pct' ? pct(valor) : reais(valor)) : '—');
 const quando = (d: Date) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(d).replace(',', ' às');
 
-export default async function EventoVendaPainel({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string }> }) {
+export default async function EventoVendaPainel({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; erro?: string; duplicado?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const id = Number((await params).id);
   const sp = await searchParams;
@@ -51,6 +51,7 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
       <nav className="fin-abas" aria-label="Partes do evento">
         {ABAS.map(([k, t]) => <Link key={k} href={`/painel/eventos/${ev.id}?aba=${k}`} aria-current={aba === k ? 'page' : undefined}>{t}</Link>)}
       </nav>
+      {sp.duplicado ? <p className="fin-aviso fin-aviso--ambar" role="status" style={{ marginBottom: 20 }}>Copiado de outro evento: setores, produtos, lotes, comissões e o programa. As datas de virada dos lotes ficaram vazias: confira os lotes antes de abrir a venda.</p> : null}
       {sp.erro && ERROS[sp.erro] ? <p className="fin-aviso fin-aviso--erro" role="alert" style={{ marginBottom: 20 }}>{ERROS[sp.erro]}</p> : null}
 
       {aba === 'dados' ? (
@@ -132,7 +133,7 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
                       </div>
                       <details className="pn-editar">
                         <summary>Editar produto, lotes e comissão</summary>
-                        <FormProduto eventoId={ev.id} setorId={s.id} produto={p} />
+                        <FormProduto key={`p${p.id}-${p.lotes.map((l) => `${l.id}:${l.preco}:${l.quantidade}:${l.viraEm?.getTime() ?? ''}`).join(',')}`} eventoId={ev.id} setorId={s.id} produto={p} />
                         {p.lotes.every((l) => !l.vendidos) ? (
                           <form action={excluirProduto}><input type="hidden" name="eventoId" value={ev.id} /><input type="hidden" name="id" value={p.id} /><button className="fin-mini fin-mini--perigo">Apagar produto</button></form>
                         ) : null}
@@ -141,7 +142,7 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
                   ))}
                   <details className="pn-editar" style={{ marginTop: 16 }}>
                     <summary>+ Produto em {s.nome}</summary>
-                    <FormProduto eventoId={ev.id} setorId={s.id} />
+                    <FormProduto key={`novo-${s.produtos.length}`} eventoId={ev.id} setorId={s.id} />
                   </details>
                   <details className="pn-editar" style={{ marginTop: 10 }}>
                     <summary>Editar setor</summary>
@@ -154,7 +155,7 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
 
           <div className="fin-bloco">
             <div className="fin-bloco__cab"><h2 className="fin-h2">+ Setor</h2></div>
-            <FormSetor eventoId={ev.id} />
+            <FormSetor key={`novo-${d.setores.length}`} eventoId={ev.id} />
           </div>
         </>
       ) : null}

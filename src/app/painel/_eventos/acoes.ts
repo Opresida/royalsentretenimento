@@ -103,6 +103,7 @@ export async function salvarEventoVenda(_: Estado, f: FormData): Promise<Estado>
   };
   const [outro] = await db.select({ id: tkEventos.id, cadastrado: tkEventos.cadastrado }).from(tkEventos).where(eq(tkEventos.slug, slug)).limit(1);
   let eventoId: number;
+  let copiado = false;
   if (id) {
     const [atual] = await db.select().from(tkEventos).where(eq(tkEventos.id, id)).limit(1);
     if (!atual?.cadastrado) return { erro: 'Evento não encontrado.' };
@@ -126,11 +127,11 @@ export async function salvarEventoVenda(_: Estado, f: FormData): Promise<Estado>
       eventoId = novo.id;
     }
     await registrar(admin, 'tk_evento_criado', { id: eventoId, slug });
-    const origem = Number(txt(f, 'duplicarDe')) || null;
-    if (origem) await copiarEstrutura(origem, eventoId);
+    const origem = Number(txt(f, 'duplicarDe')) || 0;
+    copiado = origem > 0 && (await copiarEstrutura(origem, eventoId)) > 0;
   }
   await depoisDeMudar(eventoId);
-  if (!id) redirect(`/painel/eventos/${eventoId}?aba=venda`);
+  if (!id) redirect(`/painel/eventos/${eventoId}?aba=venda${copiado ? '&duplicado=1' : ''}`);
   return { ok: 'Evento salvo.' };
 }
 

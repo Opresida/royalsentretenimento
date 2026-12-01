@@ -1,5 +1,6 @@
 'use client';
 // Formulários da gestão de promoters: criar recrutador/influencer, editar (status), trocar de equipe e criar a senha.
+import { enviarSemLimpar } from './enviar';
 import { useActionState, useState } from 'react';
 import { criarPromoter, definirSenhaPromoter, editarPromoter, trocarEquipe, type Estado } from '@/app/painel/_promoters/acoes';
 
@@ -46,7 +47,7 @@ export function FormNovoPromoter({ tipo, recrutadores }: { tipo: 'recrutador' | 
   const disponiveis = recrutadores.filter((r) => r.status !== 'desligado');
   if (tipo === 'influencer' && !disponiveis.length) return <p className="fin-sub">Crie primeiro um recrutador: todo influencer entra na equipe de um recrutador.</p>;
   return (
-    <form key={chave} action={acao} className="pn-form">
+    <form key={chave} onSubmit={enviarSemLimpar(acao)} className="pn-form">
       <input type="hidden" name="tipo" value={tipo} />
       <Campos codigoAuto />
       {tipo === 'influencer' ? (
@@ -66,7 +67,7 @@ export function FormNovoPromoter({ tipo, recrutadores }: { tipo: 'recrutador' | 
 export function FormEditarPromoter({ p }: { p: Dados & { id: number } }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(editarPromoter, null);
   return (
-    <form action={acao} className="pn-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form">
       <input type="hidden" name="id" value={p.id} />
       <Campos p={p} />
       <div className="fin-campo"><span>Status</span>
@@ -88,7 +89,7 @@ export function FormTrocarEquipe({ id, atual, recrutadores }: { id: number; atua
   const opcoes = recrutadores.filter((r) => r.status !== 'desligado' && r.id !== atual);
   if (!opcoes.length) return null;
   return (
-    <form action={acao} className="pn-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form">
       <input type="hidden" name="id" value={id} />
       <label className="fin-campo"><span>Trocar de equipe</span>
         <select name="recrutadorId" defaultValue="" required>
@@ -106,7 +107,7 @@ export function FormTrocarEquipe({ id, atual, recrutadores }: { id: number; atua
 export function FormSenhaPromoter({ convite }: { convite: string }) {
   const [e, acao, enviando] = useActionState<Estado, FormData>(definirSenhaPromoter, null);
   return (
-    <form action={acao} className="fin-form">
+    <form onSubmit={enviarSemLimpar(acao)} className="fin-form">
       <input type="hidden" name="convite" value={convite} />
       <label className="fin-campo"><span>Nova senha</span><input type="password" name="senha" autoComplete="new-password" minLength={10} required /><small>Pelo menos 10 caracteres.</small></label>
       <label className="fin-campo"><span>Repita a senha</span><input type="password" name="confirmar" autoComplete="new-password" minLength={10} required /></label>
