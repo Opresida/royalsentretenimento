@@ -53,6 +53,21 @@ async function main() {
   ok.push(forjado.situacao === 'invalido');
   console.log(`${ok.at(-1) ? 'OK  ' : 'FALHOU'} E · QR com assinatura falsa → ${forjado.situacao}`);
 
+  // F · convidado free do programa de promoters (fase 2): pedido 'cortesia' de valor 0 entra uma vez só, mostra de quem é o
+  // convite e, cancelado pela Royals, o QR deixa de valer
+  const codF = novoCodigo();
+  const [f] = await rodar(sql`
+    insert into tk_pedidos (codigo, evento_id, status, itens, pessoas, modalidade, metodo, total, valor_cobrado, valor_na_porta,
+      nome, cpf, email, telefone, expira_em, aceite_em, teste, pago_em, convidado_de)
+    values (${codF}, ${ev.id}, 'cortesia', ${JSON.stringify([{ produto: 'convidado', nome: 'Convidado free', qtd: 1, pessoas: 1, setor: 'CONVIDADOS' }])}::jsonb, 1, 'convidado', 'cortesia',
+      0, 0, 0, 'TESTE Convidado', '', 'teste@exemplo.com', '', now(), now(), true, now(), -1)
+    returning id`);
+  const r6 = await Promise.all(Array.from({ length: 10 }, (_, i) => ler(payloadQr(codF), `cel-${i}`)));
+  await rodar(sql`update tk_pedidos set status = 'cancelado' where id = ${Number(f.id)}`);
+  const cancelado = await ler(payloadQr(codF), 'cel-1');
+  ok.push(conta(r6, (x) => x.situacao === 'liberado') === 1 && conta(r6, (x) => x.situacao === 'ja_entrou') === 9 && !!r6[0].convidadoDe && cancelado.situacao === 'cancelado');
+  console.log(`${ok.at(-1) ? 'OK  ' : 'FALHOU'} F · convidado free, 10 leituras ao mesmo tempo → ${conta(r6, (x) => x.situacao === 'liberado')} LIBERADO, ${conta(r6, (x) => x.situacao === 'ja_entrou')} JÁ ENTROU ("${r6[0].convidadoDe}"); convite cancelado → ${cancelado.situacao}`);
+
   await rodar(sql`delete from tk_pedidos where evento_id = ${ev.id}`);
   await rodar(sql`delete from tk_eventos where id = ${ev.id}`);
   console.log(ok.every(Boolean) ? '\nTUDO CERTO: nenhuma entrada dupla.' : '\nHOUVE FALHA.');
