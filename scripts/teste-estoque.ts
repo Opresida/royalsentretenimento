@@ -101,6 +101,22 @@ async function main() {
   console.log(`${passouE ? 'OK  ' : 'FALHOU'} E · 10 liberações repetidas: contador do setor ${c2.s}, do lote ${c2.l} (esperado ${LOTE - 10})`);
   resultados.push(passouE);
 
+  // F: lote que fechou por quantidade não reabre quando a reserva vence (a marca "f<id>" fica)
+  await limpar(id);
+  const fecha = () => reservar({
+    codigo: `F${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase(), eventoId: id, itens: [{ ...item, setorId: undefined }], pessoas: 1,
+    modalidade: 'integral', metodo: 'pix', total: 5000, valorCobrado: 5000, valorNaPorta: 0, nome: 'TESTE Lote', cpf: '00000000000', email: 'teste@exemplo.com',
+    telefone: '92900000000', minutos: 15, ip: null, teste: true, contadores: { l999002: 1 }, limites: [{ chave: 'l999002', max: 2, tipo: 'lote' }],
+  });
+  await Promise.all([fecha(), fecha(), fecha()]);
+  const idsF = (await rodar(sql`select id from tk_pedidos where evento_id = ${id}`)).map((x) => Number(x.id));
+  for (const pid of idsF) await liberar(pid, ['pendente'], 'expirado');
+  const [lf] = await rodar(sql`select contadores from tk_eventos where id = ${id}`);
+  const cf = (typeof lf.contadores === 'string' ? JSON.parse(lf.contadores) : lf.contadores) as Record<string, number>;
+  const passouF = idsF.length === 2 && Number(cf.l999002 ?? 0) === 0 && Number(cf.f999002 ?? 0) === 1;
+  console.log(`${passouF ? 'OK  ' : 'FALHOU'} F · lote de 2: ${idsF.length} aceitas de 3; depois de vencerem, contador ${cf.l999002 ?? 0} e marca de lote fechado ${cf.f999002 ?? 0} (tem que ficar 1)`);
+  resultados.push(passouF);
+
   await limpar(id);
   await rodar(sql`delete from tk_eventos where id = ${id}`);
   console.log(resultados.every(Boolean) ? '\nTUDO CERTO: nenhuma venda passou da lotação.' : '\nHOUVE FALHA.');

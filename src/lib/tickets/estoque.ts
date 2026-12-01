@@ -56,7 +56,14 @@ function somarContadores(col: SQL, deltas: Record<string, number>, sinal: 1 | -1
 
 /** reserva os lugares e cria o pedido na MESMA instrução. null = não cabe (lotação do evento, do setor ou lote fechado). */
 export async function reservar(p: NovoPedido): Promise<number | null> {
-  const soma = somarContadores(sql`contadores`, p.contadores ?? {}, 1);
+  const soma0 = somarContadores(sql`contadores`, p.contadores ?? {}, 1);
+  // lote por quantidade que fecha nesta compra fica FECHADO de vez ("f<id>" = 1): reembolso ou reserva vencida devolvem
+  // a unidade ao contador, mas o preço não volta para o lote anterior (quem pagou mais caro não vê o preço cair)
+  const fechas = (p.limites ?? []).filter((l) => l.tipo === 'lote').map((l) => {
+    const f = `f${l.chave.slice(1)}`;
+    return sql`${f}::text, case when coalesce((contadores->>${l.chave}::text)::int, 0) + ${p.contadores?.[l.chave] ?? 0}::int >= ${l.max}::int then 1 else coalesce((contadores->>${f}::text)::int, 0) end`;
+  });
+  const soma = soma0 && fechas.length ? sql`${soma0} || jsonb_build_object(${sql.join(fechas, sql`, `)})` : soma0;
   const conds = (p.limites ?? []).map((l) => l.tipo === 'setor'
     ? sql` and coalesce((contadores->>${l.chave}::text)::int, 0) + ${p.contadores?.[l.chave] ?? 0}::int <= ${l.max}::int`
     : sql` and coalesce((contadores->>${l.chave}::text)::int, 0) < ${l.max}::int`);
@@ -183,6 +190,11 @@ export async function recalcularContadores(eventoId: number) {
   const pedidos = await rodar(sql`select id from tk_pedidos where evento_id = ${eventoId} and status in (${lista(OCUPA)})`);
   const total: Record<string, number> = {};
   for (const p of pedidos) for (const [k, n] of Object.entries(await deltasDoPedido(Number(p.id)))) total[k] = (total[k] ?? 0) + n;
+  // as marcas de lote fechado ("f<id>") ficam, desde que o lote ainda exista e continue com limite por quantidade
+  const [ev] = await rodar(sql`select contadores from tk_eventos where id = ${eventoId}`);
+  const atuais = (typeof ev?.contadores === 'string' ? JSON.parse(ev.contadores) : ev?.contadores ?? {}) as Record<string, number>;
+  const lotes = new Set((await rodar(sql`select l.id from tk_lotes l join tk_produtos p on p.id = l.produto_id where p.evento_id = ${eventoId} and l.quantidade is not null`)).map((l) => `f${l.id}`));
+  for (const [k, v] of Object.entries(atuais)) if (k.startsWith('f') && v && lotes.has(k)) total[k] = 1;
   await rodar(sql`update tk_eventos set contadores = ${JSON.stringify(total)}::jsonb where id = ${eventoId}`);
   return total;
 }

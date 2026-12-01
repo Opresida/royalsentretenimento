@@ -313,11 +313,17 @@ export async function salvarProduto(_: Estado, f: FormData): Promise<Estado> {
     const [novo] = await db.insert(tkProdutos).values({ ...base, eventoId, codigo, ordem: Number(n) }).returning({ id: tkProdutos.id });
     produtoId = novo.id;
   }
+  const reabrir: string[] = [];
   for (const [i, l] of lotes.entries()) {
     const v = { nome: l.nome, preco: l.preco, viraEm: l.viraEm, quantidade: l.quantidade, ordem: i + 1 };
-    if (l.id) await db.update(tkLotes).set(v).where(and(eq(tkLotes.id, l.id), eq(tkLotes.produtoId, produtoId)));
-    else await db.insert(tkLotes).values({ ...v, produtoId });
+    if (l.id) {
+      const [antes] = await db.select({ q: tkLotes.quantidade }).from(tkLotes).where(and(eq(tkLotes.id, l.id), eq(tkLotes.produtoId, produtoId))).limit(1);
+      // o admin mudou a quantidade do lote: a marca de "fechado" sai (o lote abre de novo se ainda couber)
+      if (antes && antes.q !== l.quantidade) reabrir.push(`f${l.id}`);
+      await db.update(tkLotes).set(v).where(and(eq(tkLotes.id, l.id), eq(tkLotes.produtoId, produtoId)));
+    } else await db.insert(tkLotes).values({ ...v, produtoId });
   }
+  for (const f of reabrir) await rodar(sql`update tk_eventos set contadores = contadores - ${f}::text where id = ${eventoId}`);
   await registrar(admin, id ? 'tk_produto_editado' : 'tk_produto_criado', { eventoId, produtoId, nome });
   await depoisDeMudar(eventoId);
   return { ok: id ? 'Produto salvo.' : 'Produto criado.' };

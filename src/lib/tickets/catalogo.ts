@@ -71,7 +71,7 @@ export function loteEmVigor(lotes: { id: number; nome: string; preco: number; vi
     const l = lotes[i];
     const vendidos = cont[`l${l.id}`] ?? 0;
     if (l.viraEm && l.viraEm.getTime() <= agora.getTime()) continue;
-    if (l.quantidade != null && vendidos >= l.quantidade) continue;
+    if (l.quantidade != null && (vendidos >= l.quantidade || (cont[`f${l.id}`] ?? 0) > 0)) continue; // fechou por quantidade: não reabre
     const prox = lotes[i + 1];
     return {
       id: l.id, nome: l.nome, preco: l.preco, restam: l.quantidade != null ? Math.max(0, l.quantidade - vendidos) : null,
