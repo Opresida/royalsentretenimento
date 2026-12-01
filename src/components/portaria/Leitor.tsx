@@ -178,7 +178,7 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
   const unico = r.setores?.length === 1 ? r.setores[0] : null;
   const setor = r.setores?.length ? (
     <div className="pt-setores">{r.setores.map((s) => (
-      <span key={s.setor} className="pt-setor" style={{ background: s.cor, color: s.corTexto }}>
+      <span key={s.setor} className="pt-setor" data-longo={s.setor.length > 6 || undefined} style={{ background: s.cor, color: s.corTexto }}>
         {unico && r.pessoas && r.pessoas > 1 && ['liberado', 'ja_entrou', 'outro'].includes(r.situacao) ? `${s.setor} · ${r.entraram}/${r.pessoas}` : s.texto}
       </span>
     ))}</div>
