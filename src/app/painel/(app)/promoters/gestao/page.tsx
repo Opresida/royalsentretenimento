@@ -100,8 +100,9 @@ export default async function GestaoPromoters({ searchParams }: { searchParams: 
           <div className="fin-campo" style={{ marginBottom: 18 }}><span>Link de venda</span>
             <p className="pn-dica">Qualquer página do evento com <b>?p={ver.codigo}</b>, por exemplo <b>/&lt;evento&gt;?p={ver.codigo}</b>. Vale nos eventos com o programa de promoters ligado.</p>
           </div>
-          <FormEditarPromoter p={ver} />
-          {ver.tipo === 'influencer' ? <div style={{ marginTop: 22 }}><FormTrocarEquipe id={ver.id} atual={ver.recrutadorId} recrutadores={recs} /></div> : null}
+          {/* key: abrir outro promoter remonta o formulário (sem a key, nome, código e status ficavam os do anterior) */}
+          <FormEditarPromoter key={`editar-${ver.id}`} p={ver} />
+          {ver.tipo === 'influencer' ? <div style={{ marginTop: 22 }}><FormTrocarEquipe key={`equipe-${ver.id}`} id={ver.id} atual={ver.recrutadorId} recrutadores={recs} /></div> : null}
         </div>
       ) : null}
 
