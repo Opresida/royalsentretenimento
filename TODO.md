@@ -5,7 +5,7 @@
 - [ ] Financeiro: domínio próprio (os links dos sócios usam o host atual; trocar de domínio = reenviar links). Comprovantes ficam no banco (base64): se crescer muito, mudar para R2 privado.
 - [x] Publicado em 16/10/2026 com o ok do Humberto: GitHub `Opresida/royalsentretenimento` (branch `main`) + Vercel `opresidas-projects/royalsentretenimento` → https://royalsentretenimento.vercel.app (push na `main` publica sozinho). OG novo (remotion-studio `Royals-OG`)
 - [ ] Domínio próprio e e-mail de contato da Royals (hoje o contato é só o Instagram)
-- [ ] Regras do programa de promoters e quem recebe os cadastros → abrir o formulário (e atualizar a política de privacidade antes)
+- [x] Regras do programa de promoters e quem recebe os cadastros → formulário aberto na /promoters (fase 5) e política de privacidade atualizada (01/12/2026, aguardando publicar)
 - [ ] Revisão jurídica de `/privacidade` e `/termos`
 - [ ] Arquivo original do logo (AI/PDF/SVG) para substituir a vetorização a partir do JPEG
 - [ ] Fotos em alta resolução dos eventos (o acervo hoje é só o que está no Instagram)
@@ -92,11 +92,17 @@
 - [ ] Abrir a venda: vendasAbertas = true, botões do site apontando para o checkout, tirar o noindex
 
 ## Programa de promoters (ROYALS CLUB)
+- [x] 01/12/2026 · Fases 4 e 5 na branch `promoters-fase4-5` (commits locais, NÃO publicadas): /painel/bonus (criar, publicar, encerrar, cancelar desafio; vencedores congelados com desempate; prêmio entregue; custo automático no Financeiro), mural na aba Bônus do painel do promoter, página pública /promoters com o "Quero ser promoter" (pedido → aprovar/recusar na gestão), OG própria, política de privacidade com a seção do programa. Migration 0010 (só adiciona). E2E em 1440/390, prints em `Programa de Promoters\fase4-5-prints\`
+- [ ] Humberto: ok para publicar as fases 4 e 5 (push na `main` aplica a 0010 no Neon `royals`). A /promoters passa a receber cadastros de verdade: alguém da Royals precisa olhar a aba "Pedidos de cadastro"
+- [ ] Humberto: textos da /promoters (hero "Leve a galera. Ganhe com a noite." veio do storyboard) e se quer o "Clube de descontos · Em breve" na página enquanto o contrato não fecha
+- [ ] Humberto: aviso para a Royals quando chega pedido de cadastro (hoje só aparece na gestão; e-mail/Telegram é opcional)
+- [ ] Bônus: prêmio por evento SEM edição ligada no Financeiro não lança (pede para ligar); desafio "só o período" lança no caixa da Royals
+- [ ] Home: a caixa "Promoters" ainda diz "O programa de promoters da Royals está chegando" (não mexida nesta fase; trocar quando publicar)
 - [x] 01/12/2026 · Fase 3 na branch `promoters-fase3` (commit local, NÃO publicada): comissão congelada no pedido (`regras_comissao` + backfill), aba Promoters no Financeiro do evento (cartões, ranking por recrutador, top 3, detalhe com Pix, CSV), fechar/reabrir comissões (custo "Comissões de promoters" no evento), alertas pós-fechamento, marcar como pago com comprovante, painel do promoter "fechado/pago". Migration 0009 (só adiciona + backfill idempotente). E2E 81 checagens em 1440/390, prints em `Programa de Promoters\fase3-prints\`
 - [ ] Humberto: ok para publicar a fase 3 (push na `main` aplica a 0009 no Neon `royals`, com o backfill das regras nos pedidos que já têm promoter). Antes, se quiser: preview com `royals_preview`
 - [ ] Depois de publicar: abrir a aba Promoters da edição da Varandinha 06/12 e conferir (o fechamento só abre a partir de 07/12)
 - [ ] Humberto: prazo de pagamento das comissões (hoje só o registro, sem prazo na tela)
-- [ ] Fase 4: bônus e mural · Fase 5: página pública /promoters
+- [x] Fase 4: bônus e mural · Fase 5: página pública /promoters (01/12/2026, branch `promoters-fase4-5`)
 - [x] 01/12/2026 · Fase 2 na branch `promoters-fase2` (commits locais, NÃO publicada): login do promoter com sessão própria, esqueci a senha (link de uso único, 1 hora), painel do influencer e do recrutador, link de convite do recrutador, lista free +2 (fila no admin, e-mail com QR, portaria "Convidado de…"), aviso de reembolso/contestação. Migration 0008 (só adiciona). E2E em 1440/390 com prints em `Programa de Promoters\fase2-prints\`
 - [x] Fase 2 publicada em 01/12/2026 (0008 aplicada no Neon `royals`)
 - [ ] Depois de publicar: ligar `TICKETS_EMAIL=1` se ainda não estiver (e-mail do convidado e do "esqueci a senha"); conferir que cada promoter tem e-mail no cadastro
@@ -113,7 +119,7 @@
 - [ ] Portaria: hoje o ingresso de outra data aparece como "OUTRO EVENTO". Se a Royals quiser abrir a porta antes da meia-noite do dia anterior ou ter várias portas de eventos diferentes no mesmo dia, criar a escolha do evento na /portaria
 - [ ] "Combo retirado no QR" na portaria (hoje só o campo do evento)
 - [ ] O título das páginas do /painel no mesmo segmento do layout não pega o modelo "· Painel Royals" (detalhe de metadata, sem efeito no uso)
-- [ ] Lint: 3 erros antigos de `<a>` interno em /privacidade, /produtores e /termos (não mexidos nesta fase)
+- [ ] Lint: erros antigos de `<a>` interno em /produtores e /termos (o de /privacidade foi corrigido na fase 5)
 
 ## Varandinha (19/10/2026)
 - [ ] Link oficial de ingressos (trocar `ingressosEmBreve` por `ingressos` + `ingressosOnde` em eventos.ts).

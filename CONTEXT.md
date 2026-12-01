@@ -9,7 +9,7 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 
 ## Decisões do Humberto (15/10/2026)
 - Site público agora; **painel /admin na 2ª etapa** (o conteúdo fica em arquivos que eu atualizo).
-- **Promoters:** página pronta, cadastro "em breve" até a Royals definir regras e quem recebe.
+- **Promoters:** página pronta, cadastro "em breve" até a Royals definir regras e quem recebe. (01/12/2026: virou a página do programa com o "Quero ser promoter", fase 5 abaixo.)
 - **Indicadores:** mostrar "10+ anos" e "100 mil+ ingressos" (ele confirmou). Observação: uma legenda de 30/09/2020 diz "a dois anos atrás começamos um sonho", o que aponta para início em 2018; avisado a ele.
 - Hospedagem: GitHub `Opresida/royalsentretenimento` + Vercel (conta opresida, projeto `royalsentretenimento`), no ar em https://royalsentretenimento.vercel.app desde 16/10/2026; domínio próprio depois.
 
@@ -112,6 +112,17 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
   - Com as comissões fechadas, "Desligar" a venda da edição (aba Ingressos) fica bloqueado: o custo está nela.
   - O promoter vê "Fechado: R$ X" com "pago em dd/mm" ou "aguardando pagamento" (só o dele). No evento fechado o painel dele não mostra mais "quanto ganho" (a regra de hoje pode não ser a das vendas dele).
   - Pagamento fica registrado mesmo com a edição já fechada com os sócios (só o status; o valor do custo não muda).
+
+## Programa de promoters · ROYALS CLUB · sistema, fases 4 e 5 (01/12/2026)
+- Escopo pedido: fase 4 = bônus e mural (telas 07 e 11 do storyboard); fase 5 = página pública /promoters (tela 01) com o "Quero ser promoter".
+- **Critério oficial do bônus:** VALOR VENDIDO (R$, valor cheio do pedido) em pedidos PAGOS e não reembolsados, com a hora do PAGAMENTO dentro do período do desafio e no evento dele (ou em todos os eventos, se o desafio for "só o período"). Teste e convidado free não contam (mesmos filtros do ranking e da comissão). Equipe = recrutador + influencers dele, pelo recrutador gravado no pedido.
+- **Quem ganha** (caixas combináveis, prêmio em texto livre + valor em dinheiro opcional): recrutador da equipe que mais vender; influencer top 1 da equipe campeã; top 1 geral (qualquer promoter, pelo próprio link; quem não tem equipe também entra); meta da equipe em R$ (toda equipe que bater ganha; o prêmio fica com o recrutador).
+- **Empate:** fica na frente quem chegou primeiro ao valor (a última venda que completou o total foi paga antes). A tela mostra o texto do desempate com os horários.
+- **Encerramento:** no fim do prazo o desafio encerra SOZINHO (sem cron: quem abre o mural ou o admin do bônus dispara) com as vendas até o prazo; o botão "Encerrar" encerra antes, com as vendas até aquele momento. Encerrado = placar e vencedores congelados (venda paga ou reembolso depois não mudam). Rascunho é editável; publicado não (para mudar, cancelar e criar outro). Cancelar tira do mural e não aponta vencedor.
+- **Prêmio entregue:** o admin marca por vencedor. Prêmio com valor em dinheiro pode ir para o Financeiro ("Lançar no Financeiro"): UM custo automático e não editável, na edição ligada ao evento do desafio; desafio "só o período" vai para o caixa da Royals. Desfazer a entrega tira o custo (se a edição estiver aberta).
+- **Mural** (aba Bônus do painel do promoter, para todos): desafios no ar e agendados, prêmios, prazo, placar das equipes (posição + valor vendido), top 1 de cada equipe, top 1 geral, a equipe dele destacada e o histórico com os vencedores. Só nomes abreviados ("Léo C."); nunca comissão, contato ou nome completo.
+- **Página /promoters:** hero com o cartão Royals Club (a arte de lançamento v2 tem os logos dos parceiros do clube de descontos, sem contrato: NÃO usada); como funciona, os 2 papéis, benefícios (free + 2 com aprovação, comissão definida por evento SEM valor escrito, bônus da equipe campeã, "clube de descontos em breve" sem marca), regras decididas (só pedido pago; reembolso sai e o promoter é avisado; último link, 7 dias; pagamento depois do evento; ranking e bônus pelo valor vendido; a Royals aprova cadastros e convidados). OG exclusiva e canonical `https://royalsentretenimento.com/promoters`.
+- **Cadastro:** nome, WhatsApp, e-mail, Instagram (opcional), cidade, "influencer ou recrutador" e aceite da política (LGPD, data gravada). Vira um PEDIDO na gestão (aba "Pedidos de cadastro"); ninguém entra sozinho. Aprovar = escolhe papel, código do link e equipe → cria o promoter com o link de convite (mandar pelo WhatsApp); recusar fica registrado. A política de privacidade ganhou a seção do programa.
 
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
