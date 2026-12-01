@@ -7,7 +7,8 @@ import {
 } from '@/lib/promoters/area';
 import { getDb, schema } from '@/db';
 import { eq } from 'drizzle-orm';
-import { Avisos, EscolhaEvento, QuantoGanho, SemEvento } from '@/components/promoters/Blocos';
+import { Avisos, ComissaoFechada, EscolhaEvento, QuantoGanho, SemEvento } from '@/components/promoters/Blocos';
+import { fechamentoDoPromoter } from '@/lib/promoters/fechamento';
 import { BotoesLink } from '@/components/promoters/Formularios';
 
 export const metadata = { title: 'Início' };
@@ -41,6 +42,8 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
   const convidados = ev.ativo ? await convidadosDoPromoter(p.id, ev.id) : [];
   const usados = convidados.filter((c) => c.status !== 'recusado').length;
   const msg = `Garanta seu ingresso para ${ev.nome} pelo meu link:`;
+  // fase 3: evento com as comissões fechadas mostra o valor congelado e o pagamento (só o DELE)
+  const fechado = await fechamentoDoPromoter(p.id, ev.id);
 
   return (
     <>
@@ -55,10 +58,12 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
             <div className="prm-box"><p className="prm-k">Minhas vendas</p><p className="prm-big">{reais(r.proprias.valor, { inteiro: true })}</p><p className="prm-mini">{r.proprias.pedidos} {r.proprias.pedidos === 1 ? 'pedido' : 'pedidos'} · {r.proprias.itens} {r.proprias.itens === 1 ? 'item' : 'itens'}</p></div>
             <div className="prm-box"><p className="prm-k">Da equipe</p><p className="prm-big">{reais(r.equipe.valor, { inteiro: true })}</p><p className="prm-mini">{r.equipe.pedidos} {r.equipe.pedidos === 1 ? 'pedido' : 'pedidos'} · {r.equipe.itens} {r.equipe.itens === 1 ? 'item' : 'itens'}</p></div>
           </div>
+          {fechado ? <ComissaoFechada f={fechado} recrutador /> : (
           <div className="prm-box prm-box--ouro">
             <div className="prm-linha"><p className="prm-k">A receber</p><p className="prm-big prm-ouro">{reais(r.aReceber)}</p></div>
             <p className="prm-mini">{reais(r.proprias.comissao)} das minhas vendas + {reais(r.equipe.comissao)} de extra sobre a equipe{r.aguardando ? ` · ${reais(r.aguardando)} aguardando pagamento` : ''}</p>
           </div>
+          )}
           <div className="prm-box">
             <div className="prm-linha"><p className="prm-k">Ranking da equipe</p><Link className="fin-mini" href={`/painel/promoters/equipe?e=${ev.id}`}>Ver equipe</Link></div>
             {equipe.length ? (
@@ -70,10 +75,11 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
         </>
       ) : (
         <>
-          <div className="prm-duas">
+          <div className={fechado ? undefined : 'prm-duas'}>
             <div className="prm-box"><p className="prm-k">Vendido no evento</p><p className="prm-big">{reais(r.proprias.valor, { inteiro: true })}</p><p className="prm-mini">{r.proprias.pedidos} {r.proprias.pedidos === 1 ? 'pedido' : 'pedidos'} · {r.proprias.itens} {r.proprias.itens === 1 ? 'item' : 'itens'}</p></div>
-            <div className="prm-box prm-box--ouro"><p className="prm-k">A receber</p><p className="prm-big prm-ouro">{reais(r.aReceber)}</p>{r.aguardando ? <p className="prm-mini">+ {reais(r.aguardando)} aguardando</p> : <p className="prm-mini">só pedidos pagos</p>}</div>
+            {fechado ? null : <div className="prm-box prm-box--ouro"><p className="prm-k">A receber</p><p className="prm-big prm-ouro">{reais(r.aReceber)}</p>{r.aguardando ? <p className="prm-mini">+ {reais(r.aguardando)} aguardando</p> : <p className="prm-mini">só pedidos pagos</p>}</div>}
           </div>
+          {fechado ? <ComissaoFechada f={fechado} recrutador={false} /> : null}
         </>
       )}
 
@@ -82,7 +88,8 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
         {ev.ativo ? <BotoesLink link={ev.link} mensagem={msg} /> : <p className="prm-txt">Evento encerrado: o link não vende mais.</p>}
       </div>
 
-      <QuantoGanho regras={regras} recrutador={recrutador} />
+      {/* evento com as comissões fechadas: a regra de hoje não é a das vendas dele (cada venda guardou a sua) */}
+      {fechado ? null : <QuantoGanho regras={regras} recrutador={recrutador} />}
 
       {pos ? (
         <div className="prm-box">

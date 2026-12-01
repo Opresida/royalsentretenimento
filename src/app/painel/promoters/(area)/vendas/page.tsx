@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { exigirPromoter } from '@/lib/promoters/auth';
 import { reais } from '@/lib/financeiro/dinheiro';
 import { escolherEvento, eventosDoPromoter, regrasDoEvento, resumir, vendasDoPromoter } from '@/lib/promoters/area';
-import { ChipVenda, EscolhaEvento, SemEvento } from '@/components/promoters/Blocos';
+import { ChipVenda, ComissaoFechada, EscolhaEvento, SemEvento } from '@/components/promoters/Blocos';
+import { fechamentoDoPromoter } from '@/lib/promoters/fechamento';
 
 export const metadata = { title: 'Vendas' };
 
@@ -21,6 +22,7 @@ export default async function VendasPromoter({ searchParams }: { searchParams: P
   const lista = recrutador ? vendas.filter((v) => (ver === 'equipe' ? v.papel === 'equipe' : v.papel !== 'equipe')) : vendas;
   const conta = recrutador ? (ver === 'equipe' ? r.equipe.comissao : r.proprias.comissao) : r.aReceber;
   const aguardando = lista.filter((v) => v.situacao === 'aguardando').reduce((s, v) => s + v.comissao, 0);
+  const fechado = await fechamentoDoPromoter(p.id, ev.id); // só o DELE
 
   return (
     <>
@@ -51,10 +53,12 @@ export default async function VendasPromoter({ searchParams }: { searchParams: P
         </ul>
       ) : <div className="fin-vazio"><b>Nenhuma venda ainda</b>{ver === 'equipe' ? 'Quando os influencers da sua equipe venderem, aparece aqui.' : 'Mande o seu link: cada compra por ele aparece aqui.'}</div>}
 
+      {fechado ? <ComissaoFechada f={fechado} recrutador={recrutador} /> : (
       <div className="prm-box">
         <div className="prm-linha"><span className="prm-k">Confirmado (a receber)</span><b className="prm-verde">{reais(conta)}</b></div>
         <div className="prm-linha"><span className="prm-k">Aguardando pagamento</span><b className="prm-ambar">{reais(aguardando)}</b></div>
       </div>
+      )}
       <p className="prm-nota">Nome do comprador abreviado (LGPD): você vê que vendeu, não os dados da pessoa. Só conta pedido pago; reembolsado ou cancelado sai sozinho.</p>
     </>
   );

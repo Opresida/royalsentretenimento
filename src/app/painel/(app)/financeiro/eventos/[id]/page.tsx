@@ -15,15 +15,17 @@ import { dataLonga, pct, reais } from '@/lib/financeiro/dinheiro';
 import { AbaIngressos } from '@/components/financeiro/AbaIngressos';
 import { painelIngressos, sincronizarFinanceiro } from '@/lib/tickets/financeiro';
 import { expirarVencidos } from '@/lib/tickets/pedidos';
+import { AbaPromoters } from '@/components/financeiro/AbaPromoters';
+import { painelPromoters } from '@/lib/promoters/fechamento';
 
-type Aba = 'resumo' | 'custos' | 'receitas' | 'ingressos' | 'socios' | 'fechamento';
-const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['ingressos', 'Ingressos'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
+type Aba = 'resumo' | 'custos' | 'receitas' | 'ingressos' | 'promoters' | 'socios' | 'fechamento';
+const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['ingressos', 'Ingressos'], ['promoters', 'Promoters'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
 
 const ACOES: Record<string, string> = {
   evento_criado: 'criou o evento', evento_editado: 'editou o evento', lancamento_criado: 'lançou', lancamento_editado: 'alterou',
   lancamento_excluido: 'excluiu', socio_criado: 'adicionou o sócio', socio_editado: 'alterou o sócio', socio_excluido: 'removeu o sócio',
   link_revogar: 'revogou o link de', link_novo: 'gerou link novo para', link_reativar: 'reativou o link de', evento_fechado: 'fechou o evento',
-  evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
+  evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', comissoes_fechadas: 'fechou as comissões:', comissoes_reabertas: 'reabriu as comissões:', comissao_paga: 'marcou paga a', comissao_paga_desfeita: 'desfez o pagamento da', alerta_comissao_resolvido: 'resolveu o alerta:', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
 };
 
 function detalheTxt(d: unknown): string {
@@ -41,7 +43,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: d?.ev.nome ?? 'Evento' };
 }
 
-export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string }> }) {
+export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string; r?: string; ok?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const { id } = await params;
   const sp = await searchParams;
@@ -51,6 +53,9 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
     for (const v of p0.vendas) { await expirarVencidos(v.tk.id, 20).catch(() => {}); await sincronizarFinanceiro(v.tk.id).catch(() => {}); }
     return p0.vendas.length ? painelIngressos(Number(id)) : p0;
   })() : null;
+  // aba Promoters (fase 3): resultado por recrutador, fechamento e pagamento das comissões (antes de ler o evento: o
+  // custo das comissões pode ter acabado de entrar)
+  const promo = sp.aba === 'promoters' ? await painelPromoters(Number(id)) : null;
   const d = await lerEvento(Number(id));
   if (!d) notFound();
   const { ev, lancs, socios, historico, conta: c } = d;
@@ -147,6 +152,9 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
       ) : null}
 
       {aba === 'ingressos' && painel ? <AbaIngressos painel={painel} finId={ev.id} finData={ev.data} fechado={fechado} /> : null}
+      {sp.erro === 'comissoes' ? <p className="fin-aviso fin-aviso--erro" style={{ marginBottom: 16 }}>As comissões de promoters deste evento estão fechadas (o custo está nesta edição). Reabra na aba Promoters antes de desligar as vendas.</p> : null}
+
+      {aba === 'promoters' && promo ? <AbaPromoters painel={promo} finId={ev.id} finFechado={fechado} verEquipe={sp.r} ok={sp.ok} erro={sp.erro} /> : null}
 
       {aba === 'socios' ? (
         <div className="fin-duas fin-duas--meio">

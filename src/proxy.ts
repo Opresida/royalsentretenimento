@@ -17,7 +17,7 @@ const LIVRES = [
 // área do promoter: /painel/promoters e as subpáginas, MENOS a gestão (admin)
 const AREA_PROMOTER = /^\/painel\/promoters(?!\/gestao(?:\/|$))(?:\/|$)/;
 // arquivos e respostas de dados: sem sessão, 401 (não faz sentido redirecionar para o login)
-const SO_401 = [/^\/painel\/financeiro\/comprovante\//, /^\/painel\/financeiro\/eventos\/\d+\/ingressos-csv/];
+const SO_401 = [/^\/painel\/financeiro\/comprovante\//, /^\/painel\/financeiro\/eventos\/\d+\/(?:ingressos|promoters)-csv/];
 
 function para(req: NextRequest, caminho: string) {
   const url = req.nextUrl.clone();

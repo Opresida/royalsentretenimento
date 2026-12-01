@@ -441,3 +441,33 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .fin-tk-faixas i { display: block; width: 100%; background: var(--royal-gold); }
 .fin-tk-faixas b { font-size: 12px; color: var(--text-primary); order: -1; }
 .fin-tk-faixas small { font-size: 10px; color: var(--text-muted); }
+
+/* ——— aba Promoters (fase 3 dos promoters): ranking por recrutador, equipe, fechamento e pagamento ——— */
+.pc-pos { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; margin-right: 10px; font-size: 12px; font-weight: 800; color: var(--royal-black); background: var(--royal-gold); }
+.pc-ranking td:first-child a { color: var(--text-primary); font-weight: 700; text-decoration: none; border-bottom: 1px solid var(--border-default); }
+.pc-ranking td:first-child a:hover { border-bottom-color: var(--royal-gold); }
+.pc-ranking .pc-ativo td { background: rgba(187, 158, 56, .07); }
+.pc-top { white-space: normal !important; min-width: 180px; color: var(--text-secondary); }
+.pc-sub { display: block; font-size: 12px; color: var(--text-muted); font-weight: 400; margin-top: 2px; }
+.pc-pix { overflow-wrap: anywhere; white-space: normal !important; }
+.pc-alertas ul { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 10px; }
+.pc-alertas li { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pc-alertas li > p { flex: 1 1 280px; }
+.pc-lista { list-style: none; padding: 0; margin: 12px 0 0; display: grid; }
+.pc-lista li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; padding: 14px 0; border-top: 1px solid var(--border-subtle); align-items: start; }
+.pc-lista li.pc-pago .pc-lista__valor b { color: var(--verde); }
+.pc-lista__quem { min-width: 0; }
+.pc-lista__quem b { color: var(--text-primary); font-size: 15px; }
+.pc-lista__valor { text-align: right; }
+.pc-lista__valor b { display: block; font-size: 18px; font-weight: 800; color: var(--text-primary); white-space: nowrap; }
+.pc-lista__acao { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+@media (min-width: 900px) {
+  .pc-lista li { grid-template-columns: minmax(0, 1fr) 140px minmax(260px, auto); align-items: center; }
+  .pc-lista__acao { grid-column: auto; justify-content: flex-end; }
+}
+.pc-pagar { width: 100%; }
+@media (min-width: 900px) { .pc-pagar { width: auto; } .pc-pagar[open] { width: 100%; } }
+.pc-pagar__form { display: grid; gap: 12px; margin-top: 12px; padding: 14px; background: var(--surface-raised); max-width: 420px; }
+.pc-pagar__anexo { display: grid; gap: 8px; }
+.pc-pagar__botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.pc-confirma { display: grid; gap: 10px; margin-top: 10px; max-width: 520px; }

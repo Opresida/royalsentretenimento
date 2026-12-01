@@ -272,6 +272,9 @@ export const tkPedidos = pgTable('tk_pedidos', {
   promoterCodigo: text('promoter_codigo'),
   // fase 2: convidado free +2 (status 'cortesia', valor 0): o promoter que pediu. Nunca é venda, receita nem comissão.
   convidadoDe: integer('convidado_de'),
+  // fase 3: regras de comissão CONGELADAS na hora da venda (só pedido com promoter). Mudar a comissão do produto depois
+  // não muda o histórico. { "<codigo do produto>": { influencer: {tipo, valor}, recrutador: {…}, equipe: {…} } }
+  regrasComissao: jsonb('regras_comissao'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId)]);
@@ -387,6 +390,63 @@ export const prAvisos = pgTable('pr_avisos', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('pr_avisos_unico').on(t.promoterId, t.pedidoId, t.tipo), index('pr_avisos_promoter').on(t.promoterId)]);
 
+// ——— Programa de promoters, fase 3 (01/12/2026): fechamento e pagamento das comissões ———
+// Um fechamento por evento de venda, só depois da data do evento. Fechar congela o valor de cada promoter (só pedidos
+// PAGOS; reembolsado, contestado e cancelado ficam fora) e lança UM custo "Comissões de promoters" na edição do
+// Financeiro ligada (fin_lancamentos.origem 'promoters', origem_chave 'pr:fech:<id>'). Reabrir apaga esse lançamento e
+// marca o fechamento como 'reaberto' (fica de histórico). Só um fechamento 'fechado' por evento (índice único parcial).
+export const prFechamentos = pgTable('pr_fechamentos', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
+  finEventoId: integer('fin_evento_id'), // edição do Financeiro que recebeu o custo
+  status: text('status').notNull().default('fechado'), // fechado · reaberto
+  total: bigint('total', { mode: 'number' }).notNull().default(0),
+  lancamentoChave: text('lancamento_chave'),
+  fechadoPor: integer('fechado_por'),
+  fechadoEm: timestamp('fechado_em', { withTimezone: true }).notNull().defaultNow(),
+  reabertoPor: integer('reaberto_por'),
+  reabertoEm: timestamp('reaberto_em', { withTimezone: true }),
+}, (t) => [index('pr_fechamentos_evento').on(t.eventoId), uniqueIndex('pr_fechamentos_ativo').on(t.eventoId).where(sql`status = 'fechado'`)]);
+
+// valor a pagar de cada promoter no fechamento (congelado) e o registro do pagamento (sem Pix automático: só registro).
+// pedidos = [{ id, codigo, valor }] (a comissão de cada pedido que entrou), para o alerta de reembolso depois do fechamento.
+export const prFechamentoItens = pgTable('pr_fechamento_itens', {
+  id: serial('id').primaryKey(),
+  fechamentoId: integer('fechamento_id').notNull().references(() => prFechamentos.id, { onDelete: 'cascade' }),
+  promoterId: integer('promoter_id').notNull(),
+  tipo: text('tipo').notNull(), // recrutador · influencer (no momento do fechamento)
+  nome: text('nome').notNull(),
+  equipeId: integer('equipe_id'), // recrutador da equipe nas vendas (o próprio, se recrutador)
+  pedidos: integer('pedidos').notNull().default(0),
+  itens: integer('itens').notNull().default(0),
+  vendido: bigint('vendido', { mode: 'number' }).notNull().default(0),
+  comissaoPropria: bigint('comissao_propria', { mode: 'number' }).notNull().default(0),
+  comissaoEquipe: bigint('comissao_equipe', { mode: 'number' }).notNull().default(0),
+  total: bigint('total', { mode: 'number' }).notNull().default(0),
+  detalhe: jsonb('detalhe').notNull().default([]),
+  pagoEm: text('pago_em'), // AAAA-MM-DD (data do pagamento informada pelo admin)
+  pagoRegistradoEm: timestamp('pago_registrado_em', { withTimezone: true }),
+  pagoPor: integer('pago_por'),
+  comprovanteId: integer('comprovante_id'), // fin_comprovantes (o mesmo mecanismo do Financeiro)
+}, (t) => [uniqueIndex('pr_fechamento_itens_unico').on(t.fechamentoId, t.promoterId), index('pr_fechamento_itens_promoter').on(t.promoterId)]);
+
+// alerta para o admin: algo mudou DEPOIS do fechamento (reembolso, contestação ou pagamento atrasado). Nunca recalcula
+// sozinho: o admin ajusta e marca como resolvido. valor = ajuste em centavos (negativo = pagar menos).
+export const prAlertas = pgTable('pr_alertas', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull(),
+  fechamentoId: integer('fechamento_id').notNull(),
+  pedidoId: integer('pedido_id').notNull(),
+  tipo: text('tipo').notNull(), // reembolso · contestacao · pago_depois
+  valor: bigint('valor', { mode: 'number' }).notNull().default(0),
+  texto: text('texto').notNull(),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  resolvidoEm: timestamp('resolvido_em', { withTimezone: true }),
+  resolvidoPor: integer('resolvido_por'),
+}, (t) => [uniqueIndex('pr_alertas_unico').on(t.fechamentoId, t.pedidoId, t.tipo), index('pr_alertas_evento').on(t.eventoId)]);
+
+export type PrFechamento = typeof prFechamentos.$inferSelect;
+export type PrFechamentoItem = typeof prFechamentoItens.$inferSelect;
 export type PrConvidado = typeof prConvidados.$inferSelect;
 export type TkPedido = typeof tkPedidos.$inferSelect;
 export type TkEvento = typeof tkEventos.$inferSelect;

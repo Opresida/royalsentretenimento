@@ -12,7 +12,7 @@ type Inicial = {
   data: string; vencimento?: string | null; mostrarAoSocio?: boolean; comprovante?: { id: number; nome: string } | null;
 };
 
-async function reduzirFoto(f: File): Promise<File> {
+export async function reduzirFoto(f: File): Promise<File> {
   if (!f.type.startsWith('image/') || f.type === 'image/gif' || f.size < 600_000) return f;
   try {
     const img = await createImageBitmap(f);

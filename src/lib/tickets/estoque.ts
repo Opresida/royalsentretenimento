@@ -54,6 +54,25 @@ function somarContadores(col: SQL, deltas: Record<string, number>, sinal: 1 | -1
   return sql`${col} || jsonb_build_object(${sql.join(pares, sql`, `)})`;
 }
 
+/** regras de comissão ATUAIS de todos os produtos do evento, no formato congelado no pedido (fase 3 dos promoters):
+ *  { "<codigo>": { influencer: {tipo, valor}, recrutador: {…}, equipe: {…} } } */
+export function sqlRegrasComissao(eventoId: SQL): SQL {
+  return sql`(select jsonb_object_agg(pr.codigo, jsonb_build_object(
+      'influencer', jsonb_build_object('tipo', pr.com_influencer_tipo, 'valor', pr.com_influencer_valor),
+      'recrutador', jsonb_build_object('tipo', pr.com_recrutador_tipo, 'valor', pr.com_recrutador_valor),
+      'equipe', jsonb_build_object('tipo', pr.com_equipe_tipo, 'valor', pr.com_equipe_valor)))
+    from tk_produtos pr where pr.evento_id = ${eventoId})`;
+}
+
+/** congela (uma vez só) as regras nos pedidos com promoter que ainda não têm: os antigos e os criados pelo código
+ *  anterior durante um deploy. Idempotente: nunca muda um pedido que já tem regras gravadas. */
+export async function congelarRegrasFaltantes(eventoId?: number) {
+  await rodar(sql`update tk_pedidos p set regras_comissao = ${sqlRegrasComissao(sql`p.evento_id`)}
+    where p.regras_comissao is null and (p.promoter_id is not null or p.recrutador_id is not null)
+      and exists (select 1 from tk_produtos x where x.evento_id = p.evento_id)
+      ${eventoId ? sql`and p.evento_id = ${eventoId}` : sql``}`);
+}
+
 /** reserva os lugares e cria o pedido na MESMA instrução. null = não cabe (lotação do evento, do setor ou lote fechado). */
 export async function reservar(p: NovoPedido): Promise<number | null> {
   const soma0 = somarContadores(sql`contadores`, p.contadores ?? {}, 1);
@@ -74,11 +93,14 @@ export async function reservar(p: NovoPedido): Promise<number | null> {
       returning id
     )
     insert into tk_pedidos (codigo, evento_id, status, itens, pessoas, modalidade, metodo, total, valor_cobrado, valor_na_porta,
-                            nome, cpf, email, telefone, expira_em, aceite_em, ip, teste, promoter_id, recrutador_id, promoter_codigo)
+                            nome, cpf, email, telefone, expira_em, aceite_em, ip, teste, promoter_id, recrutador_id, promoter_codigo,
+                            regras_comissao)
     select ${p.codigo}, r.id, 'pendente', ${JSON.stringify(p.itens)}::jsonb, ${p.pessoas}, ${p.modalidade}, ${p.metodo}, ${p.total},
            ${p.valorCobrado}, ${p.valorNaPorta}, ${p.nome}, ${p.cpf}, ${p.email}, ${p.telefone},
            now() + make_interval(mins => ${p.minutos}), now(), ${p.ip}, ${p.teste ?? false},
-           ${p.promoterId ?? null}::int, ${p.recrutadorId ?? null}::int, ${p.promoterCodigo ?? null}::text
+           ${p.promoterId ?? null}::int, ${p.recrutadorId ?? null}::int, ${p.promoterCodigo ?? null}::text,
+           -- fase 3: venda com promoter congela a comissão do momento (mudar o produto depois não muda este pedido)
+           ${p.promoterId != null || p.recrutadorId != null ? sqlRegrasComissao(sql`r.id`) : sql`null::jsonb`}
     from r
     returning id`);
   return l ? Number(l.id) : null;

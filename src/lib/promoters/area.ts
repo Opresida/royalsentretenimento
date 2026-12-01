@@ -6,7 +6,8 @@
 // - ranking e posição da equipe pelo VALOR VENDIDO (R$), nunca por pessoas;
 // - comprador sempre ABREVIADO ("Ana P."): o promoter nunca vê CPF, e-mail nem telefone;
 // - pedidos de teste e convidados free (cortesia) nunca contam.
-// A comissão usa os valores ATUAIS do cadastro do produto (o fechamento com valores congelados é da fase 3).
+// Fase 3: a comissão usa as regras CONGELADAS no pedido (tk_pedidos.regras_comissao, gravadas na hora da venda); mudar a
+// comissão do produto depois não muda o histórico. Evento com as comissões fechadas mostra o valor do fechamento.
 import { randomBytes } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { rodar } from '@/lib/tickets/estoque';
@@ -14,19 +15,10 @@ import { reais } from '@/lib/financeiro/dinheiro';
 import type { ItemPedido } from '@/lib/tickets/pedidos';
 import { SITE_URL } from '@/lib/site';
 import type { PromoterSessao } from './auth';
+import { comissaoItem, lerRegrasCongeladas, tipoDe, type Papel, type Regra, type RegrasCongeladas } from './comissoes';
 
-export type TipoValor = 'reais' | 'pct' | null;
-export type Regra = { tipo: TipoValor; valor: number | null };
-export type Papel = 'influencer' | 'recrutador' | 'equipe';
-
-const tipoDe = (v: unknown): TipoValor => (v === 'reais' || v === 'pct' ? v : null);
-
-/** comissão de UM item: R$ por unidade (centavos × qtd) ou % (pontos-base) do valor cheio do item */
-export function comissaoItem(regra: Regra | undefined, item: { qtd: number; subtotal: number }): number {
-  if (!regra?.tipo || regra.valor == null || regra.valor <= 0) return 0;
-  if (regra.tipo === 'reais') return regra.valor * (Number(item.qtd) || 0);
-  return Math.round(((Number(item.subtotal) || 0) * regra.valor) / 10000);
-}
+export { comissaoItem };
+export type { Papel, Regra, TipoValor } from './comissoes';
 
 /** "Ana Paula Pereira" → "Ana P." (LGPD: o promoter vê que vendeu, não os dados da pessoa) */
 export function abreviarNome(nome: string): string {
@@ -130,9 +122,10 @@ function situacaoDe(status: string, expiraEm: Date): SituacaoVenda {
 
 /** indicações do promoter no evento: as dele (promoter_id) e, se for recrutador, as da equipe (recrutador_id) */
 export async function vendasDoPromoter(p: PromoterSessao, eventoId: number, regras?: RegrasProduto[]): Promise<Venda[]> {
-  const rg = new Map((regras ?? (await regrasDoEvento(eventoId))).map((x) => [x.codigo, x]));
+  // regras de HOJE: só para pedido sem regras congeladas (o backfill da migration 0009 cobre os antigos)
+  const atuais: RegrasCongeladas = Object.fromEntries((regras ?? (await regrasDoEvento(eventoId))).map((x) => [x.codigo, { influencer: x.influencer, recrutador: x.recrutador, equipe: x.equipe }]));
   const linhas = await rodar(sql`
-    select x.id, x.status, x.itens, x.total, x.nome, x.criado_em, x.expira_em, x.promoter_id, x.recrutador_id, pr.nome as vendedor
+    select x.id, x.status, x.itens, x.total, x.nome, x.criado_em, x.expira_em, x.promoter_id, x.recrutador_id, x.regras_comissao, pr.nome as vendedor
     from tk_pedidos x left join pr_promoters pr on pr.id = x.promoter_id
     where x.evento_id = ${eventoId} and not x.teste and x.convidado_de is null
       and (x.promoter_id = ${p.id} or (x.recrutador_id = ${p.id} and ${p.tipo === 'recrutador'}))
@@ -142,7 +135,8 @@ export async function vendasDoPromoter(p: PromoterSessao, eventoId: number, regr
     const propria = Number(l.promoter_id) === p.id;
     const papel: Papel = propria ? (Number(l.recrutador_id) === p.id ? 'recrutador' : 'influencer') : 'equipe';
     const situacao = situacaoDe(String(l.status), new Date(String(l.expira_em)));
-    const comissao = itens.reduce((s, i) => s + comissaoItem(rg.get(i.produto)?.[papel], i), 0);
+    const rg = lerRegrasCongeladas(l.regras_comissao) ?? atuais;
+    const comissao = itens.reduce((s, i) => s + comissaoItem(rg[i.produto]?.[papel], i), 0);
     const em = new Date(String(l.criado_em));
     return {
       id: Number(l.id), em: em.getTime(), quando: quando(em), comprador: abreviarNome(String(l.nome)),

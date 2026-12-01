@@ -64,6 +64,13 @@
       "when": 1796143222166,
       "tag": "0008_promoters_fase2",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796146815324,
+      "tag": "0009_promoters_fase3",
+      "breakpoints": true
     }
   ]
 }

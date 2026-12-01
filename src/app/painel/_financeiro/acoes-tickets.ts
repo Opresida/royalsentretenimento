@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
 import { exigirAdmin } from '@/lib/financeiro/auth';
 import { ligarEvento, marcarSaldoPorta } from '@/lib/tickets/financeiro';
+import { fechamentoAtivo } from '@/lib/promoters/fechamento';
 
 const num = (f: FormData, k: string) => Number(String(f.get(k) ?? '')) || 0;
 
@@ -23,6 +24,8 @@ export async function ligarVendas(f: FormData) {
   const [ev] = await db.select({ id: schema.finEventos.id, status: schema.finEventos.status }).from(schema.finEventos).where(eq(schema.finEventos.id, finId)).limit(1);
   if (!tkId || !ev) redirect('/painel/financeiro/eventos');
   if (ev.status === 'fechado') redirect(`/painel/financeiro/eventos/${finId}?aba=ingressos&erro=fechado`);
+  // fase 3: com as comissões fechadas, o custo delas está nesta edição; trocar a ligação deixaria o custo no lugar errado
+  if (desligar && (await fechamentoAtivo(tkId))) redirect(`/painel/financeiro/eventos/${finId}?aba=ingressos&erro=comissoes`);
   await ligarEvento(tkId, desligar ? null : finId);
   await registrar(admin.id, finId, desligar ? 'tickets_desligado' : 'tickets_ligado', { nome: 'Royals Tickets' });
   revalidatePath('/painel/financeiro', 'layout');

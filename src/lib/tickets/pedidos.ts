@@ -9,6 +9,7 @@ import { metadeAgora, vendaAberta } from '@/data/tickets';
 import { carregarEvento, type EventoVenda } from './catalogo';
 import { promoterDoCodigo } from '@/lib/promoters/promoters';
 import { avisarEstorno } from '@/lib/promoters/avisos';
+import { conferirPosFechamento } from '@/lib/promoters/fechamento';
 import { clienteAsaas, criarCobranca, excluirCobranca, lerCobranca, qrPix, ErroAsaas, PAGO, type PagamentoAsaas } from './asaas';
 import { codigoValido, novoCodigo, referenciaAsaas } from './codigo';
 import { payloadQr } from './qr';
@@ -155,7 +156,14 @@ export async function criarPedido(entrada: EntradaPedido, ctx: { ip: string | nu
 async function aoPagar(id: number, p: { status: string; netValue?: number }) {
   const r = await marcarPago(id, { asaasStatus: p.status, liquido: p.netValue != null ? Math.round(p.netValue * 100) : null });
   if (r !== 'ja_pago') after(() => enviarConfirmacao(id).catch((e) => console.error('[tickets] e-mail', e)));
+  // fase 3 dos promoters: pago DEPOIS de as comissões do evento fecharem → alerta para o admin (nunca recalcula sozinho)
+  if (r !== 'ja_pago') await posFechamento(id, 'pago');
   return r;
+}
+
+/** alerta de comissão depois do fechamento: falhar aqui não pode derrubar o aviso do Asaas */
+async function posFechamento(id: number, motivo: 'reembolso' | 'contestacao' | 'pago') {
+  await conferirPosFechamento(id, motivo).catch((e) => console.error('[promoters] alerta pós-fechamento', e instanceof Error ? e.message : e));
 }
 
 /** consulta o Asaas sobre um pedido pendente (quando o aviso demora ou a reserva venceu) */
@@ -263,7 +271,10 @@ export async function processarAviso(aviso: Aviso): Promise<{ ignorado?: string;
         break;
       case 'PAYMENT_REFUNDED':
         // fase 2 dos promoters: a venda sai da comissão e o promoter (e o recrutador da equipe) vê o aviso no painel
-        if (await liberar(p.id, ['pago', 'chargeback'], 'reembolsado')) await avisarEstorno(p.id, 'reembolso').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
+        if (await liberar(p.id, ['pago', 'chargeback'], 'reembolsado')) {
+          await avisarEstorno(p.id, 'reembolso').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
+          await posFechamento(p.id, 'reembolso');
+        }
         break;
       case 'PAYMENT_PARTIALLY_REFUNDED':
         await db.update(tkPedidos).set({ alerta: 'Reembolso parcial no Asaas: confira o valor.' }).where(eq(tkPedidos.id, p.id));
@@ -271,7 +282,10 @@ export async function processarAviso(aviso: Aviso): Promise<{ ignorado?: string;
       case 'PAYMENT_CHARGEBACK_REQUESTED':
       case 'PAYMENT_CHARGEBACK_DISPUTE':
       case 'PAYMENT_AWAITING_CHARGEBACK_REVERSAL':
-        if (await trocarStatus(p.id, ['pago'], 'chargeback', `Chargeback: ${tipo}`)) await avisarEstorno(p.id, 'contestacao').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
+        if (await trocarStatus(p.id, ['pago'], 'chargeback', `Chargeback: ${tipo}`)) {
+          await avisarEstorno(p.id, 'contestacao').catch((e) => console.error('[promoters] aviso', e instanceof Error ? e.message : e));
+          await posFechamento(p.id, 'contestacao');
+        }
         break;
       case 'PAYMENT_RESTORED':
         await db.update(tkPedidos).set({ alerta: 'Cobrança restaurada no Asaas depois de excluída.' }).where(eq(tkPedidos.id, p.id));

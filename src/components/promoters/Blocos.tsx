@@ -1,6 +1,7 @@
 // Blocos de servidor do painel do promoter: escolha do evento, avisos, "quanto ganho", status das vendas.
 import Link from 'next/link';
 import { marcarAvisoLido } from '@/app/painel/_promoter/acoes';
+import { reais } from '@/lib/financeiro/dinheiro';
 import { dataCurta, ROTULO_VENDA, textoRegra, type EventoPromoter, type RegrasProduto, type SituacaoVenda } from '@/lib/promoters/area';
 
 export function EscolhaEvento({ eventos, atual, base, so }: { eventos: EventoPromoter[]; atual: number; base: string; so?: 'ativos' }) {
@@ -65,3 +66,19 @@ export function QuantoGanho({ regras, recrutador }: { regras: RegrasProduto[]; r
 export function SemEvento() {
   return <div className="fin-vazio"><b>Nenhum evento no programa agora</b>Quando a Royals ligar o programa de promoters num evento, o seu link e os valores aparecem aqui.</div>;
 }
+
+/** evento com as comissões FECHADAS (fase 3): o valor congelado e o pagamento (só o dele: a consulta é pelo promoter da sessão) */
+export function ComissaoFechada({ f, recrutador }: { f: { total: number; pagoEm: string | null }; recrutador: boolean }) {
+  const pago = f.pagoEm ? f.pagoEm.split('-').reverse().slice(0, 2).join('/') : null;
+  return (
+    <div className="prm-box prm-box--ouro">
+      <div className="prm-linha">
+        <p className="prm-k">{recrutador ? 'Comissão do evento (você + extra da equipe)' : 'Comissão do evento'}</p>
+        {f.total <= 0 ? <span className="prm-chip">fechado</span> : pago ? <span className="prm-chip prm-chip--ok">pago em {pago}</span> : <span className="prm-chip prm-chip--w">aguardando pagamento</span>}
+      </div>
+      <p className="prm-big prm-ouro">Fechado: {reais(f.total)}</p>
+      <p className="prm-mini">{f.total <= 0 ? 'Nenhuma venda paga pelo seu link neste evento.' : pago ? `A Royals registrou o pagamento em ${pago}.` : 'As comissões do evento foram fechadas. A Royals paga pelo Pix do seu cadastro.'}</p>
+    </div>
+  );
+}
+
