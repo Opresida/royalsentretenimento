@@ -24,6 +24,9 @@ export type ItemPedido = {
   setor?: string; setorId?: number | null; setorCor?: string | null; loteId?: number | null; lote?: string;
 };
 
+/** mínimo do Asaas para cobrança no cartão de crédito (centavos) */
+export const MINIMO_CARTAO = 500;
+
 export class ErroPedido extends Error {
   constructor(public codigoHttp: number, mensagem: string, public extra?: Record<string, unknown>) { super(mensagem); }
 }
@@ -90,6 +93,8 @@ export async function criarPedido(entrada: EntradaPedido, ctx: { ip: string | nu
   if (entrada.termos !== true) throw new ErroPedido(400, 'É preciso aceitar os termos de compra.');
   const pedidoItens = Array.isArray(entrada.itens) ? entrada.itens : [];
   let c = calcularPedido(e, { itens: pedidoItens, modalidade: String(entrada.modalidade) });
+  // o Asaas recusa cartão abaixo de R$ 5,00 (lote barato ou reserva de 50% de um valor pequeno): avisa antes de reservar
+  if (metodo === 'cartao' && c.valorCobrado < MINIMO_CARTAO) throw new ErroPedido(400, 'No cartão, o valor mínimo é R$ 5,00. Pague com Pix ou escolha pagar 100%.');
   // programa de promoters: só nos eventos com o programa ligado; código inválido ou promoter pausado = compra sem convite
   const conv = e.programaPromoters ? await promoterDoCodigo(entrada.convite).catch(() => null) : null;
 

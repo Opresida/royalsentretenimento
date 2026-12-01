@@ -62,8 +62,10 @@ export function CheckoutTickets({ evento, restantes, dataCurta, convite }: { eve
     if (!form.termos) e.termos = 'Aceite os termos para continuar';
     if (!conta.itens.length) e.carrinho = 'Escolha ao menos um ingresso ou mesa.';
     if (conta.pessoas > restantes) e.carrinho = `Restam ${restantes} lugares.`;
+    // mínimo do Asaas no cartão (o servidor confere de novo)
+    if (metodo === 'cartao' && conta.agora > 0 && conta.agora < 500) e.carrinho = 'No cartão, o valor mínimo é R$ 5,00. Pague com Pix ou escolha pagar 100%.';
     return e;
-  }, [form, conta, restantes]);
+  }, [form, conta, restantes, metodo]);
   const erro = (k: keyof typeof erros) => (tentou ? erros[k] : undefined);
 
   const passo = (id: string, d: number) => setQtd((q) => {
