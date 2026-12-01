@@ -1,0 +1,59 @@
+/* /promoters (Royals Club · fase 5): design system da Royals. Preto domina, ouro só em destaque, cantos retos, sem sombra. */
+.rc-hero__grade { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: var(--space-12); align-items: center; }
+.rc-hero__texto .secao-cab { margin-bottom: var(--space-8); }
+.rc-botoes { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.rc-hero__cartao { min-width: 0; }
+.rc-hero__cartao img { display: block; width: 100%; height: auto; transform: rotate(-4deg); }
+@media (max-width: 900px) {
+  .rc-hero__grade { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .rc-hero__cartao { order: -1; max-width: 460px; margin: 0 auto; width: 88%; }
+}
+@media (max-width: 480px) { .rc-botoes .botao { width: 100%; justify-content: center; } }
+
+.rc-card { position: relative; background: var(--surface-card); border: 1px solid var(--border-subtle); border-top: 2px solid var(--border-strong); padding: var(--space-6); display: grid; gap: var(--space-3); align-content: start; min-width: 0; }
+.rc-card p { margin: 0; color: var(--text-secondary); line-height: var(--leading-body, 1.6); }
+.rc-card .h3 { margin: 0; overflow-wrap: anywhere; }
+.rc-card--ouro { border-top-color: var(--royal-gold); }
+.rc-card__n { font-size: 13px; font-weight: 800; letter-spacing: .2em; color: var(--royal-gold); }
+
+.rc-passos, .rc-beneficios { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); }
+.rc-passos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.rc-beneficios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.rc-beneficios .rc-card { border-top-color: var(--royal-gold); }
+.rc-papeis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+@media (max-width: 900px) { .rc-passos { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .rc-beneficios, .rc-papeis { grid-template-columns: minmax(0, 1fr); } }
+
+.rc-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; max-width: 880px; border-top: 1px solid var(--border-subtle); }
+.rc-lista li { position: relative; padding: var(--space-4) 0 var(--space-4) 28px; border-bottom: 1px solid var(--border-subtle); color: var(--text-body); font-size: 17px; line-height: 1.5; }
+.rc-lista li::before { content: ""; position: absolute; left: 0; top: calc(var(--space-4) + 9px); width: 12px; height: 2px; background: var(--royal-gold); }
+
+.rc-cadastro { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--space-12); align-items: start; }
+@media (max-width: 960px) { .rc-cadastro { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); } }
+.rc-entrar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin: 0; color: var(--text-secondary); }
+
+.rc-form { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+.rc-form__campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4) var(--space-5); }
+@media (max-width: 639px) { .rc-form__campos { grid-template-columns: minmax(0, 1fr); } }
+.rc-campo { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rc-campo--largo { grid-column: 1 / -1; }
+.rc-campo > span, .rc-papel legend { font-size: 11px; font-weight: var(--weight-semibold); letter-spacing: .25em; text-transform: uppercase; color: var(--text-muted); }
+.rc-campo input { height: 52px; width: 100%; padding: 0 14px; background: var(--surface-sunken); border: 1px solid var(--border-default); border-radius: 0; color: var(--royal-ivory); font: inherit; font-size: 16px; outline: none; }
+.rc-campo input:focus { border-color: var(--accent); }
+.rc-campo input[aria-invalid="true"], .rc-papel[aria-invalid="true"] { border-color: var(--danger); }
+.rc-papel { border: 1px solid transparent; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.rc-papel legend { margin-bottom: 8px; padding: 0; }
+.rc-papel label { position: relative; cursor: pointer; }
+.rc-papel input { position: absolute; opacity: 0; inset: 0; }
+.rc-papel label > span { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--border-default); background: var(--surface-sunken); min-height: 64px; }
+.rc-papel b { color: var(--text-primary); font-size: 15px; }
+.rc-papel small { color: var(--text-muted); font-size: 12.5px; }
+.rc-papel input:checked + span { border-color: var(--royal-gold); background: rgba(187, 158, 56, .12); }
+.rc-papel input:focus-visible + span { outline: 2px solid var(--focus-ring, var(--royal-gold)); outline-offset: 2px; }
+.rc-termos { display: flex; gap: 10px; align-items: flex-start; font-size: 13.5px; line-height: 1.5; color: var(--text-secondary); cursor: pointer; }
+.rc-termos input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.rc-termos a { color: var(--royal-gold-hi); }
+.rc-form__erro { margin: 0; color: var(--danger); font-size: 14px; }
+.rc-form button[disabled] { opacity: .6; cursor: progress; }
+.rc-form--ok { border-top: 2px solid var(--royal-gold); background: var(--surface-card); padding: var(--space-8); gap: var(--space-4); }
+.rc-form--ok .h3, .rc-form--ok .lead { margin: 0; }

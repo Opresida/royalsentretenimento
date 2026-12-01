@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 import { Avisos, ComissaoFechada, EscolhaEvento, QuantoGanho, SemEvento } from '@/components/promoters/Blocos';
 import { fechamentoDoPromoter } from '@/lib/promoters/fechamento';
 import { BotoesLink } from '@/components/promoters/Formularios';
+import { encerrarVencidos, listarDesafios, muralPara } from '@/lib/promoters/bonus';
 
 export const metadata = { title: 'Início' };
 
@@ -44,6 +45,10 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
   const msg = `Garanta seu ingresso para ${ev.nome} pelo meu link:`;
   // fase 3: evento com as comissões fechadas mostra o valor congelado e o pagamento (só o DELE)
   const fechado = await fechamentoDoPromoter(p.id, ev.id);
+  // fase 4: o desafio no ar que termina primeiro (só a posição da equipe dele; o placar inteiro fica na aba Bônus)
+  await encerrarVencidos();
+  const [desafio] = (await listarDesafios(['publicado'])).sort((a, b) => a.fim.getTime() - b.fim.getTime());
+  const bonus = desafio ? await muralPara(desafio, { id: p.id, equipeId: recrutador ? p.id : p.recrutadorId }) : null;
 
   return (
     <>
@@ -82,6 +87,14 @@ export default async function InicioPromoter({ searchParams }: { searchParams: P
           {fechado ? <ComissaoFechada f={fechado} recrutador={false} /> : null}
         </>
       )}
+
+      {bonus ? (
+        <div className="prm-box prm-box--ouro">
+          <div className="prm-linha"><p className="prm-k">Bônus · {bonus.situacao === 'agendado' ? `começa ${bonus.inicio}` : `termina ${bonus.fim}`}</p><Link className="fin-mini" href="/painel/promoters/bonus">Ver mural</Link></div>
+          <p className="prm-txt"><b>{bonus.nome}</b>{bonus.premios[0] ? ` · ${bonus.premios[0].rotulo}: ${bonus.premios[0].premio}` : ''}</p>
+          {bonus.situacao === 'ativo' && bonus.minhaPosicao ? <p className="prm-mini">Sua equipe está em {bonus.minhaPosicao}º de {bonus.equipes.length}.</p> : null}
+        </div>
+      ) : null}
 
       <div className="prm-box">
         <p className="prm-k">Meu link · {ev.nome}</p>

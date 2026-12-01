@@ -2,7 +2,7 @@
 // Formulários da gestão de promoters: criar recrutador/influencer, editar (status), trocar de equipe e criar a senha.
 import { enviarSemLimpar } from './enviar';
 import { useActionState, useState } from 'react';
-import { criarPromoter, definirSenhaPromoter, editarPromoter, trocarEquipe, type Estado } from '@/app/painel/_promoters/acoes';
+import { aprovarCadastro, criarPromoter, definirSenhaPromoter, editarPromoter, trocarEquipe, type Estado } from '@/app/painel/_promoters/acoes';
 
 function Aviso({ e }: { e: Estado }) {
   if (e?.erro) return <p className="fin-aviso fin-aviso--erro" role="alert">{e.erro}</p>;
@@ -113,6 +113,37 @@ export function FormSenhaPromoter({ convite }: { convite: string }) {
       <label className="fin-campo"><span>Repita a senha</span><input type="password" name="confirmar" autoComplete="new-password" minLength={10} required /></label>
       <Aviso e={e} />
       <button className="botao botao--lg" disabled={enviando}>{enviando ? 'Salvando…' : 'Criar senha'}</button>
+    </form>
+  );
+}
+
+/** aprovar um pedido de cadastro da página pública: escolhe o papel, o código do link e (influencer) a equipe */
+export function FormAprovarCadastro({ id, nome, tipo, recrutadores }: { id: number; nome: string; tipo: string | null; recrutadores: Recrutador[] }) {
+  const [e, acao, enviando] = useActionState<Estado, FormData>(aprovarCadastro, null);
+  const [papel, setPapel] = useState(tipo === 'recrutador' ? 'recrutador' : 'influencer');
+  const sugerido = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/\s+/)[0]?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20) ?? '';
+  const disponiveis = recrutadores.filter((r) => r.status !== 'desligado');
+  return (
+    <form onSubmit={enviarSemLimpar(acao)} className="pn-form pn-aprovar">
+      <input type="hidden" name="id" value={id} />
+      <div className="fin-alternar" role="radiogroup" aria-label="Papel">
+        {(['influencer', 'recrutador'] as const).map((t) => (
+          <label key={t}><input type="radio" name="tipo" value={t} checked={papel === t} onChange={() => setPapel(t)} /><span>{t}</span></label>
+        ))}
+      </div>
+      <label className="fin-campo"><span>Código do link</span><input name="codigo" defaultValue={sugerido} required minLength={3} maxLength={20} style={{ textTransform: 'uppercase' }} autoComplete="off" /></label>
+      {papel === 'influencer' ? (
+        disponiveis.length ? (
+          <label className="fin-campo"><span>Recrutador (equipe)</span>
+            <select name="recrutadorId" defaultValue="" required>
+              <option value="" disabled>Escolha o recrutador</option>
+              {disponiveis.map((r) => <option key={r.id} value={r.id}>{r.nome} · {r.codigo}{r.status === 'pausado' ? ' (pausado)' : ''}</option>)}
+            </select>
+          </label>
+        ) : <p className="pn-dica">Crie primeiro um recrutador: todo influencer entra na equipe de um recrutador.</p>
+      ) : null}
+      <Aviso e={e} />
+      <div><button className="fin-mini fin-mini--ouro" disabled={enviando}>{enviando ? 'Criando…' : 'Aprovar e gerar convite'}</button></div>
     </form>
   );
 }

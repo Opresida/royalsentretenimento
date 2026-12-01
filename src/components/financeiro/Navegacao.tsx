@@ -13,7 +13,7 @@ const SECOES: { href: string; rotulo: string; novo?: boolean; emBreve?: boolean;
   { href: '/painel/financeiro', rotulo: 'Financeiro', ativo: (c) => c.startsWith('/painel/financeiro') },
   { href: '/painel/eventos', rotulo: 'Eventos', ativo: (c) => c.startsWith('/painel/eventos') },
   { href: '/painel/promoters/gestao', rotulo: 'Promoters', novo: true, ativo: (c) => c.startsWith('/painel/promoters') },
-  { href: '/painel/bonus', rotulo: 'Bônus', emBreve: true, ativo: (c) => c.startsWith('/painel/bonus') },
+  { href: '/painel/bonus', rotulo: 'Bônus', novo: true, ativo: (c) => c.startsWith('/painel/bonus') },
   { href: '/painel/portaria', rotulo: 'Portaria', ativo: (c) => c.startsWith('/painel/portaria') },
 ];
 

@@ -3,8 +3,8 @@ import { headers } from 'next/headers';
 import { exigirAdmin } from '@/lib/financeiro/auth';
 import { reais } from '@/lib/financeiro/dinheiro';
 import { CopiarTexto } from '@/components/financeiro/Formularios';
-import { FormEditarPromoter, FormNovoPromoter, FormTrocarEquipe } from '@/components/painel/FormulariosPromoters';
-import { aprovarConvidadoAcao, cancelarConvidadoAcao, reenviarEmailConvidadoAcao, recusarConvidadoAcao, renovarConvitePromoter } from '@/app/painel/_promoters/acoes';
+import { FormAprovarCadastro, FormEditarPromoter, FormNovoPromoter, FormTrocarEquipe } from '@/components/painel/FormulariosPromoters';
+import { aprovarConvidadoAcao, cancelarConvidadoAcao, recusarCadastro, reenviarEmailConvidadoAcao, recusarConvidadoAcao, renovarConvitePromoter } from '@/app/painel/_promoters/acoes';
 import { eventosDaLista, filaDeConvidados } from '@/lib/promoters/convidados';
 import { codigoExibido } from '@/lib/tickets/codigo';
 import { listarPromoters, pedidosDeCadastro, type PromoterLinha } from '@/lib/promoters/painel';
@@ -17,7 +17,7 @@ const ABAS = [['equipes', 'Equipes'], ['todos', 'Todos'], ['free', 'Lista free +
 const CONVITE: Record<string, [string, string]> = { senha: ['senha criada', ''], enviado: ['convite enviado', 'pn-st--convite'], expirado: ['convite expirado', 'pn-st--pausado'] };
 
 /** de onde a pessoa veio: cadastro pelo link de convite de um recrutador (fase 2) ou pelo admin */
-const origemDe = (p: PromoterLinha, nomes: Map<number, string>) => (p.origem === 'link_recrutador' ? `veio pelo link de ${nomes.get(p.origemRecrutadorId ?? 0) ?? 'um recrutador'}` : null);
+const origemDe = (p: PromoterLinha, nomes: Map<number, string>) => (p.origem === 'link_recrutador' ? `veio pelo link de ${nomes.get(p.origemRecrutadorId ?? 0) ?? 'um recrutador'}` : p.origem === 'cadastro_site' ? 'veio pelo cadastro do site (/promoters)' : null);
 
 function Linha({ p, recuo, aba, nomes }: { p: PromoterLinha; recuo?: boolean; aba: string; nomes: Map<number, string> }) {
   const [rot, cls] = CONVITE[p.situacao];
@@ -45,7 +45,7 @@ function Tabela({ linhas, aba, vazio, nomes }: { linhas: { p: PromoterLinha; rec
   );
 }
 
-export default async function GestaoPromoters({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string; novo?: string; evento?: string; ok?: string; erro?: string }> }) {
+export default async function GestaoPromoters({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string; novo?: string; evento?: string; ok?: string; erro?: string; aprovado?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const sp = await searchParams;
   const aba = ABAS.some(([k]) => k === sp.aba) ? sp.aba! : 'equipes';
@@ -91,6 +91,7 @@ export default async function GestaoPromoters({ searchParams }: { searchParams: 
             <h2 className="fin-h2">{ver.nome} · {ver.tipo === 'recrutador' ? 'recrutador' : `influencer da equipe de ${recrutadores.find((r) => r.id === ver.recrutadorId)?.nome ?? '—'}`}</h2>
             <Link className="fin-mini" href={`/painel/promoters/gestao?aba=${aba}`}>Fechar</Link>
           </div>
+          {sp.aprovado ? <p className="fin-aviso fin-aviso--ok" role="status" style={{ marginBottom: 14 }}>Pedido de cadastro aprovado: {ver.nome} já é {ver.tipo}. Mande o link de convite abaixo pelo WhatsApp para criar a senha.</p> : null}
           <div className="fin-campo" style={{ marginBottom: 18 }}><span>Acesso ao painel do promoter</span>
             {ver.situacao === 'senha' ? <p className="fin-sub" style={{ margin: 0 }}>Senha criada.</p> : null}
             {ver.situacao === 'enviado' && ver.convite ? <><p className="pn-dica">Link de uso único para criar a senha (vale 7 dias). Mande para {ver.nome.split(' ')[0]} pelo WhatsApp.</p><CopiarTexto valor={`${origem}/painel/promoters/convite/${ver.convite}`} rotulo={`Link de convite de ${ver.nome}`} /></> : null}
@@ -158,15 +159,31 @@ export default async function GestaoPromoters({ searchParams }: { searchParams: 
           </div>
         ) : null}
         {aba === 'cadastros' ? (
-          cadastros.length ? (
-            <table className="pn-tabela">
-              <thead><tr><th>Nome</th><th>Contato</th><th>Instagram</th><th>Cidade</th><th>Recebido</th><th>Situação</th></tr></thead>
-              <tbody>{cadastros.map((c) => (
-                <tr key={c.id}><td>{c.nome}</td><td data-r="Contato">{[c.whatsapp, c.email].filter(Boolean).join(' · ') || '—'}</td><td data-r="Instagram">{c.instagram ?? '—'}</td><td data-r="Cidade">{c.cidade ?? '—'}</td>
-                  <td data-r="Recebido">{c.criadoEm.toLocaleDateString('pt-BR', { timeZone: 'America/Manaus' })}</td><td data-r="Situação"><span className="pn-st">{c.status}</span></td></tr>
-              ))}</tbody>
-            </table>
-          ) : <div className="fin-vazio"><b>Nenhum pedido de cadastro</b>Quando a página pública /promoters abrir o &quot;Quero ser promoter&quot;, os pedidos chegam aqui para aprovar.</div>
+          <div id="cadastros">
+            {sp.ok === 'recusado' ? <p className="fin-aviso fin-aviso--ok" role="status" style={{ marginBottom: 14 }}>Pedido recusado.</p> : null}
+            {sp.erro === 'decidido' ? <p className="fin-aviso fin-aviso--erro" role="alert" style={{ marginBottom: 14 }}>Este pedido já tinha sido decidido.</p> : null}
+            <p className="pn-dica" style={{ marginBottom: 12 }}>Chegam do &quot;Quero ser promoter&quot; da página pública /promoters. Aprovar cria o promoter e o link de convite para ele criar a senha (mande pelo WhatsApp).</p>
+            {cadastros.length ? (
+              <table className="pn-tabela">
+                <thead><tr><th>Nome</th><th>Contato</th><th>Instagram</th><th>Cidade</th><th>Quer ser</th><th>Recebido</th><th>Situação</th></tr></thead>
+                <tbody>{cadastros.map((c) => (
+                  <tr key={c.id}><td>{c.nome}</td><td data-r="Contato">{[c.whatsapp, c.email].filter(Boolean).join(' · ') || '—'}</td><td data-r="Instagram">{c.instagram ?? '—'}</td><td data-r="Cidade">{c.cidade ?? '—'}</td>
+                    <td data-r="Quer ser">{c.tipoDesejado ?? '—'}</td>
+                    <td data-r="Recebido">{c.criadoEm.toLocaleDateString('pt-BR', { timeZone: 'America/Manaus' })}{c.consentimentoEm ? <small className="pn-origem">aceitou a política</small> : null}</td>
+                    <td data-r="Situação" className="pn-larga">
+                      <span className={`pn-st ${c.status === 'aprovado' ? 'pn-st--ativo' : c.status === 'recusado' ? 'pn-st--desligado' : 'pn-st--pausado'}`}>{c.status}</span>
+                      {c.status === 'aprovado' && c.promoterId ? <Link className="fin-mini" style={{ marginLeft: 8 }} href={`/painel/promoters/gestao?aba=todos&ver=${c.promoterId}#promoter`}>Abrir promoter</Link> : null}
+                      {c.status === 'novo' ? (
+                        <div className="pn-fila-acoes" style={{ marginTop: 8 }}>
+                          <details className="pn-editar"><summary>Aprovar</summary><FormAprovarCadastro key={`cad-${c.id}`} id={c.id} nome={c.nome} tipo={c.tipoDesejado} recrutadores={recs} /></details>
+                          <form action={recusarCadastro}><input type="hidden" name="id" value={c.id} /><button className="fin-mini fin-mini--perigo">Recusar</button></form>
+                        </div>
+                      ) : null}
+                    </td></tr>
+                ))}</tbody>
+              </table>
+            ) : <div className="fin-vazio"><b>Nenhum pedido de cadastro</b>Os pedidos do &quot;Quero ser promoter&quot; da página pública /promoters chegam aqui para aprovar.</div>}
+          </div>
         ) : null}
       </div>
     </>

@@ -115,3 +115,25 @@ details.pn-editar:not([open]) { padding: 12px 16px; }
 .pn-fila-acoes { display: flex; gap: 6px; flex-wrap: wrap; }
 .pn-fila-acoes form { display: inline; }
 .pn-origem { display: block; font-size: 11px; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+
+/* ——— promoters fase 4: bônus (/painel/bonus) ——— */
+.bn-cats { display: grid; gap: 10px; }
+@media (min-width: 900px) { .bn-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bn-cat { border: 1px solid var(--border-default); padding: 14px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.bn-cat--on { border-color: var(--royal-gold); }
+.bn-cat__campos { display: grid; gap: 12px; }
+.bn-cat__campos[hidden] { display: none; }
+.bn-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+.bn-acoes { display: flex; flex-wrap: wrap; gap: 18px 28px; align-items: flex-start; }
+.bn-confirma { display: grid; gap: 10px; justify-items: start; max-width: 360px; }
+.bn-premios { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.bn-premios li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-subtle); font-size: 14px; color: var(--text-secondary); }
+.bn-premios li > span, .bn-premios li > b { display: grid; gap: 2px; min-width: 0; }
+.bn-premios li > b { color: var(--text-primary); text-align: right; overflow-wrap: anywhere; }
+.bn-premios small { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+.bn-entrega { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.bn-entrega .fin-check { font-size: 13px; }
+.bn-desfazer summary { cursor: pointer; font-size: 12px; color: var(--text-muted); text-decoration: underline; }
+.bn-desfazer form { display: grid; gap: 8px; margin-top: 8px; justify-items: start; }
+.bn-desempate { font-size: 12.5px; margin-bottom: 12px; }
+.bn-h3 { font-size: 15px; margin: 22px 0 10px; }

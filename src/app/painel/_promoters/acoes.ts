@@ -191,3 +191,61 @@ export async function reenviarEmailConvidadoAcao(f: FormData) {
   const eventoId = Number(txt(f, 'eventoId'));
   voltarFila(eventoId, await mandarEmail(id), 'ok');
 }
+
+// ——— pedidos de cadastro da página pública /promoters (fase 5) ———
+// Aprovar = cria o promoter (mesmo fluxo de "criarPromoter": código único, convite de uso único de 7 dias) a partir dos
+// dados do pedido e liga o pedido a ele. Uma decisão só: o pedido sai de 'novo' numa instrução condicional.
+export async function aprovarCadastro(_: Estado, f: FormData): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const db = await getDb();
+  const [c] = await db.select().from(schema.prPedidosCadastro).where(eq(schema.prPedidosCadastro.id, id)).limit(1);
+  if (!c || c.status !== 'novo') return { erro: 'Este pedido já foi decidido.' };
+  const tipo = txt(f, 'tipo') === 'recrutador' ? 'recrutador' : 'influencer';
+  const codigo = normalizarCodigo(txt(f, 'codigo'));
+  if (!codigo) return { erro: 'Código do link: 3 a 20 letras ou números, sem espaço (ex.: BIA27).' };
+  const [igual] = await db.select({ id: prPromoters.id }).from(prPromoters).where(eq(prPromoters.codigo, codigo)).limit(1);
+  if (igual) return { erro: `O código ${codigo} já é de outra pessoa.` };
+  let recrutadorId: number | null = null;
+  if (tipo === 'influencer') {
+    recrutadorId = Number(txt(f, 'recrutadorId')) || null;
+    if (!recrutadorId || !(await recrutadorOk(recrutadorId))) return { erro: 'Escolha o recrutador (a equipe) deste influencer.' };
+  }
+  // mesmo e-mail ou WhatsApp de um promoter que não foi desligado: não cria outro cadastro (recuse ou reative o antigo)
+  const todos = await db.select({ id: prPromoters.id, email: prPromoters.email, whatsapp: prPromoters.whatsapp, status: prPromoters.status }).from(prPromoters);
+  const fim10 = (w: string | null) => (w ?? '').replace(/\D/g, '').slice(-10);
+  const repetido = todos.find((p) => p.status !== 'desligado' && ((c.email && p.email?.toLowerCase() === c.email.toLowerCase()) || (c.whatsapp && fim10(p.whatsapp) === fim10(c.whatsapp))));
+  if (repetido) return { erro: 'Já existe um promoter com este e-mail ou WhatsApp. Recuse o pedido ou abra o cadastro antigo.' };
+  // 1) a decisão: só um "Aprovar" passa (dois cliques ou dois admins = um promoter)
+  const [ok] = await db.update(schema.prPedidosCadastro).set({ status: 'aprovado', decididoEm: new Date(), decididoPor: admin.id })
+    .where(and(eq(schema.prPedidosCadastro.id, id), eq(schema.prPedidosCadastro.status, 'novo'))).returning({ id: schema.prPedidosCadastro.id });
+  if (!ok) return { erro: 'Este pedido já foi decidido.' };
+  let novoId: number;
+  try {
+    const [novo] = await db.insert(prPromoters).values({
+      tipo, nome: c.nome.slice(0, 60), whatsapp: c.whatsapp, email: c.email, codigo, recrutadorId, status: 'ativo', origem: 'cadastro_site',
+      convite: novoTokenSocio(), conviteExpira: new Date(Date.now() + VALIDADE),
+    }).returning({ id: prPromoters.id });
+    novoId = novo.id;
+  } catch (e) {
+    // não criou (código pego ao mesmo tempo, por exemplo): o pedido volta para a fila
+    await db.update(schema.prPedidosCadastro).set({ status: 'novo', decididoEm: null, decididoPor: null }).where(eq(schema.prPedidosCadastro.id, id));
+    console.error('[promoters] aprovar cadastro', e instanceof Error ? e.message : 'erro');
+    return { erro: 'Não deu para criar o promoter agora. Confira o código e tente de novo.' };
+  }
+  await db.update(schema.prPedidosCadastro).set({ promoterId: novoId }).where(eq(schema.prPedidosCadastro.id, id));
+  await registrar(admin, 'cadastro_aprovado', { pedido: id, promoter: novoId, tipo, codigo });
+  atualizar();
+  redirect(`/painel/promoters/gestao?aba=todos&ver=${novoId}&aprovado=1#promoter`);
+}
+
+export async function recusarCadastro(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const db = await getDb();
+  const [ok] = await db.update(schema.prPedidosCadastro).set({ status: 'recusado', decididoEm: new Date(), decididoPor: admin.id })
+    .where(and(eq(schema.prPedidosCadastro.id, id), eq(schema.prPedidosCadastro.status, 'novo'))).returning({ id: schema.prPedidosCadastro.id });
+  if (ok) await registrar(admin, 'cadastro_recusado', { pedido: id });
+  atualizar();
+  redirect(`/painel/promoters/gestao?aba=cadastros&${ok ? 'ok=recusado' : 'erro=decidido'}#cadastros`);
+}

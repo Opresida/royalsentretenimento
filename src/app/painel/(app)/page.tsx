@@ -54,7 +54,7 @@ export default async function VisaoGeral() {
         <Link className="pn-atalho" href="/painel/eventos"><b>Eventos</b><span>Setores, produtos, lotes e comissão de cada evento à venda.</span></Link>
         <Link className="pn-atalho" href="/painel/promoters/gestao"><b>Promoters</b><span>Recrutadores, influencers, códigos de link e convites.</span></Link>
         <Link className="pn-atalho" href="/painel/portaria"><b>Portaria</b><span>Quem já entrou em cada evento e o leitor de QR da porta.</span></Link>
-        <div className="pn-atalho pn-atalho--mudo"><b>Bônus</b><span>Desafios da equipe e mural. Em breve.</span></div>
+        <Link className="pn-atalho" href="/painel/bonus"><b>Bônus</b><span>Desafios entre as equipes, prêmios e o mural dos promoters.</span></Link>
       </div>
     </>
   );

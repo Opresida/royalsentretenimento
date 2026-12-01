@@ -353,6 +353,11 @@ export const prPedidosCadastro = pgTable('pr_pedidos_cadastro', {
   mensagem: text('mensagem'),
   status: text('status').notNull().default('novo'),
   promoterId: integer('promoter_id'), // virou promoter (aprovado)
+  // fase 5 (página pública /promoters): o papel que a pessoa quer, o aceite da política (LGPD) e quem decidiu
+  tipoDesejado: text('tipo_desejado'), // influencer · recrutador
+  consentimentoEm: timestamp('consentimento_em', { withTimezone: true }),
+  decididoEm: timestamp('decidido_em', { withTimezone: true }),
+  decididoPor: integer('decidido_por'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -445,6 +450,54 @@ export const prAlertas = pgTable('pr_alertas', {
   resolvidoPor: integer('resolvido_por'),
 }, (t) => [uniqueIndex('pr_alertas_unico').on(t.fechamentoId, t.pedidoId, t.tipo), index('pr_alertas_evento').on(t.eventoId)]);
 
+// ——— Programa de promoters, fase 4 (01/12/2026): bônus e mural ———
+// Desafio = disputa entre as equipes num evento (ou só num período, todos os eventos). Critério oficial: VALOR VENDIDO (R$)
+// em pedidos PAGOS (sem teste, sem convidado free) com a hora do pagamento dentro do período. Equipe = recrutador + os
+// influencers dele (recrutador_id gravado no pedido). Empate: na frente quem chegou primeiro ao valor (a última venda
+// que somou o total foi paga antes). status: rascunho · publicado · encerrado · cancelado.
+// categorias = [{ tipo, premio (texto livre), dinheiro (centavos ou null), meta (centavos, só meta_equipe) }]
+// resultado = placar CONGELADO no encerramento (pelo prazo ou pelo botão); reembolso depois disso não muda o resultado.
+export const prDesafios = pgTable('pr_desafios', {
+  id: serial('id').primaryKey(),
+  nome: text('nome').notNull(),
+  eventoId: integer('evento_id'), // tk_eventos; null = vale o período, em todos os eventos
+  inicio: timestamp('inicio', { withTimezone: true }).notNull(),
+  fim: timestamp('fim', { withTimezone: true }).notNull(),
+  status: text('status').notNull().default('rascunho'),
+  categorias: jsonb('categorias').notNull().default([]),
+  resultado: jsonb('resultado'),
+  fimEfetivo: timestamp('fim_efetivo', { withTimezone: true }), // até quando as vendas contaram (encerrar antes do prazo)
+  publicadoEm: timestamp('publicado_em', { withTimezone: true }),
+  encerradoEm: timestamp('encerrado_em', { withTimezone: true }),
+  encerradoPor: integer('encerrado_por'), // null = encerrado sozinho, no fim do prazo
+  canceladoEm: timestamp('cancelado_em', { withTimezone: true }),
+  canceladoPor: integer('cancelado_por'),
+  criadoPor: integer('criado_por'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('pr_desafios_status').on(t.status)]);
+
+// vencedor de um desafio (gravado no encerramento, na MESMA instrução que congela o resultado). Prêmio em dinheiro
+// "lançado no Financeiro" = UM custo automático (fin_lancamentos.origem 'bonus', origem_chave 'pr:bonus:<id>').
+export const prDesafioVencedores = pgTable('pr_desafio_vencedores', {
+  id: serial('id').primaryKey(),
+  desafioId: integer('desafio_id').notNull().references(() => prDesafios.id, { onDelete: 'cascade' }),
+  categoria: text('categoria').notNull(),
+  promoterId: integer('promoter_id').notNull(),
+  nome: text('nome').notNull(),
+  equipeId: integer('equipe_id'),
+  valor: bigint('valor', { mode: 'number' }).notNull().default(0), // vendido (centavos)
+  premio: text('premio').notNull(),
+  dinheiro: bigint('dinheiro', { mode: 'number' }), // valor do prêmio em dinheiro (centavos), se houver
+  desempate: text('desempate'),
+  entregueEm: timestamp('entregue_em', { withTimezone: true }),
+  entreguePor: integer('entregue_por'),
+  lancamentoChave: text('lancamento_chave'),
+  finEventoId: integer('fin_evento_id'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('pr_desafio_vencedores_unico').on(t.desafioId, t.categoria, t.promoterId), index('pr_desafio_vencedores_desafio').on(t.desafioId)]);
+
+export type PrDesafio = typeof prDesafios.$inferSelect;
 export type PrFechamento = typeof prFechamentos.$inferSelect;
 export type PrFechamentoItem = typeof prFechamentoItens.$inferSelect;
 export type PrConvidado = typeof prConvidados.$inferSelect;
