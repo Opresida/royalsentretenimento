@@ -4,7 +4,7 @@ import { exigirAdmin } from '@/lib/financeiro/auth';
 import { reais } from '@/lib/financeiro/dinheiro';
 import { CopiarTexto } from '@/components/financeiro/Formularios';
 import { FormAprovarCadastro, FormEditarPromoter, FormNovoPromoter, FormTrocarEquipe } from '@/components/painel/FormulariosPromoters';
-import { aprovarConvidadoAcao, cancelarConvidadoAcao, recusarCadastro, reenviarEmailConvidadoAcao, recusarConvidadoAcao, renovarConvitePromoter } from '@/app/painel/_promoters/acoes';
+import { aprovarConvidadoAcao, cancelarConvidadoAcao, recusarCadastro, reenviarEmailConvidadoAcao, recusarConvidadoAcao, reenviarAcessoPromoter, renovarConvitePromoter } from '@/app/painel/_promoters/acoes';
 import { eventosDaLista, filaDeConvidados } from '@/lib/promoters/convidados';
 import { codigoExibido } from '@/lib/tickets/codigo';
 import { listarPromoters, pedidosDeCadastro, type PromoterLinha } from '@/lib/promoters/painel';
@@ -45,7 +45,7 @@ function Tabela({ linhas, aba, vazio, nomes }: { linhas: { p: PromoterLinha; rec
   );
 }
 
-export default async function GestaoPromoters({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string; novo?: string; evento?: string; ok?: string; erro?: string; aprovado?: string }> }) {
+export default async function GestaoPromoters({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string; novo?: string; evento?: string; ok?: string; erro?: string; aprovado?: string; acesso?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const sp = await searchParams;
   const aba = ABAS.some(([k]) => k === sp.aba) ? sp.aba! : 'equipes';
@@ -96,6 +96,8 @@ export default async function GestaoPromoters({ searchParams }: { searchParams: 
             {ver.situacao === 'senha' ? <p className="fin-sub" style={{ margin: 0 }}>Senha criada.</p> : null}
             {ver.situacao === 'enviado' && ver.convite ? <><p className="pn-dica">Link de uso único para criar a senha (vale 7 dias). Mande para {ver.nome.split(' ')[0]} pelo WhatsApp.</p><CopiarTexto valor={`${origem}/painel/promoters/convite/${ver.convite}`} rotulo={`Link de convite de ${ver.nome}`} /></> : null}
             {ver.situacao !== 'senha' ? <form action={renovarConvitePromoter} style={{ marginTop: 8 }}><input type="hidden" name="id" value={ver.id} /><button className="fin-mini">{ver.situacao === 'expirado' ? 'Gerar novo convite' : 'Gerar outro link'}</button></form> : null}
+            {ver.email ? <form action={reenviarAcessoPromoter} style={{ marginTop: 8 }}><input type="hidden" name="id" value={ver.id} /><button className="fin-mini">Reenviar e-mail de acesso</button></form> : <p className="pn-dica">Sem e-mail no cadastro: o e-mail de acesso não sai.</p>}
+            {sp.acesso ? <p className={`fin-aviso${sp.acesso === 'enviado' || sp.acesso === 'salvo' ? ' fin-aviso--ok' : ''}`} role="status" style={{ marginTop: 8 }}>{sp.acesso === 'enviado' ? `E-mail de acesso enviado para ${ver.nome.split(' ')[0]}.` : sp.acesso === 'salvo' ? 'Teste local: e-mail salvo em .data/emails.' : 'O e-mail de acesso não saiu. Mande o link pelo WhatsApp.'}</p> : null}
           </div>
           {origemDe(ver, nomes) ? <div className="fin-campo" style={{ marginBottom: 18 }}><span>Origem</span><p className="fin-sub" style={{ margin: 0 }}>Cadastrou-se sozinho: {origemDe(ver, nomes)} (entrou ativo, na equipe dele). Para pausar ou desligar, mude o status abaixo.</p></div> : null}
           <div className="fin-campo" style={{ marginBottom: 18 }}><span>Link de venda</span>

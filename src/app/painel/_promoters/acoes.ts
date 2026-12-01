@@ -125,6 +125,15 @@ export async function renovarConvitePromoter(f: FormData) {
   atualizar();
 }
 
+/** reenviar o e-mail de boas-vindas com o acesso (com o convite atual, se ainda vale; sem trocar o link) */
+export async function reenviarAcessoPromoter(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const email = await enviarEmailAcessoPromoter(id);
+  await registrar(admin, 'promoter_acesso_reenviado', { id, emailAcesso: email });
+  redirect(`/painel/promoters/gestao?ver=${id}&acesso=${email}#promoter`);
+}
+
 /** pública: o promoter cria a própria senha pelo link de convite (uso único, 7 dias, scrypt) */
 export async function definirSenhaPromoter(_: Estado, f: FormData): Promise<Estado> {
   const convite = txt(f, 'convite');
