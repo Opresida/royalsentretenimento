@@ -92,12 +92,17 @@
 - [ ] Abrir a venda: vendasAbertas = true, botões do site apontando para o checkout, tirar o noindex
 
 ## Programa de promoters (ROYALS CLUB)
+- [x] 01/12/2026 · Fase 3 na branch `promoters-fase3` (commit local, NÃO publicada): comissão congelada no pedido (`regras_comissao` + backfill), aba Promoters no Financeiro do evento (cartões, ranking por recrutador, top 3, detalhe com Pix, CSV), fechar/reabrir comissões (custo "Comissões de promoters" no evento), alertas pós-fechamento, marcar como pago com comprovante, painel do promoter "fechado/pago". Migration 0009 (só adiciona + backfill idempotente). E2E 81 checagens em 1440/390, prints em `Programa de Promoters\fase3-prints\`
+- [ ] Humberto: ok para publicar a fase 3 (push na `main` aplica a 0009 no Neon `royals`, com o backfill das regras nos pedidos que já têm promoter). Antes, se quiser: preview com `royals_preview`
+- [ ] Depois de publicar: abrir a aba Promoters da edição da Varandinha 06/12 e conferir (o fechamento só abre a partir de 07/12)
+- [ ] Humberto: prazo de pagamento das comissões (hoje só o registro, sem prazo na tela)
+- [ ] Fase 4: bônus e mural · Fase 5: página pública /promoters
 - [x] 01/12/2026 · Fase 2 na branch `promoters-fase2` (commits locais, NÃO publicada): login do promoter com sessão própria, esqueci a senha (link de uso único, 1 hora), painel do influencer e do recrutador, link de convite do recrutador, lista free +2 (fila no admin, e-mail com QR, portaria "Convidado de…"), aviso de reembolso/contestação. Migration 0008 (só adiciona). E2E em 1440/390 com prints em `Programa de Promoters\fase2-prints\`
-- [ ] Humberto: ok para publicar a fase 2 (push na `main` aplica a 0008 no Neon `royals`). Antes: preview com `royals_preview` + Asaas sandbox
+- [x] Fase 2 publicada em 01/12/2026 (0008 aplicada no Neon `royals`)
 - [ ] Depois de publicar: ligar `TICKETS_EMAIL=1` se ainda não estiver (e-mail do convidado e do "esqueci a senha"); conferir que cada promoter tem e-mail no cadastro
 - [ ] Humberto: o convidado free deve ocupar a lotação do setor? (hoje não ocupa: não tira ingresso da venda)
 - [ ] Humberto: horário limite da lista free +2 (hoje só o número por promoter, por evento)
-- [ ] Fase 3: aba Promoters no Financeiro, fechamento das comissões com os valores congelados e pagamento; bônus e mural; página pública /promoters
+- [x] Fase 3: aba Promoters no Financeiro, fechamento das comissões com os valores congelados e pagamento (ver acima). Bônus e mural (fase 4) e página pública /promoters (fase 5) continuam pendentes
 - [ ] Testar o pagamento de cartão no sandbox à mão (o reCAPTCHA do Asaas bloqueia o teste automatizado; o pagamento foi simulado pelo webhook)
 - [x] 01/12/2026 · Fase 1 na branch `promoters-fase1` (commit local, NÃO publicada): /painel com menu, Financeiro em /painel/financeiro (redireciona do antigo), /painel/eventos (setores, produtos, lotes, comissão, duplicar), gestão de promoters + convite, `?p=CODIGO` gravando promoter e recrutador no pedido, Varandinha no banco (0007)
 - [ ] Humberto: ok para publicar a fase 1 (push na `main` roda `scripts/migrate.ts`, que aplica as migrations 0006 e 0007 no Neon `royals` antes do build). Testar antes no `royals_preview` (deploy de preview)

@@ -103,6 +103,16 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
   - "Esqueci a senha" depende do e-mail do cadastro e do SMTP ligado (`TICKETS_EMAIL=1`). Sem e-mail no cadastro, a pessoa pede um novo convite à Royals.
   - O promoter vê a posição da equipe entre as equipes, sem os números das outras; o influencer vê a posição dele na equipe e quanto falta (R$) para quem está logo acima.
 
+## Programa de promoters · ROYALS CLUB · sistema, fase 3 (01/12/2026)
+- Escopo pedido: comissão congelada no pedido (com backfill dos antigos), aba Promoters no Financeiro de cada evento (tela 10 do storyboard), fechamento das comissões (lança UM custo no evento) e registro do pagamento. Fora: bônus e mural (fase 4) e a página pública /promoters (fase 5).
+- Regras aplicadas: conta só pedido PAGO; reserva de 50% conta cheia quando paga; reembolsado, contestado, cancelado, aguardando, teste e convidado free ficam fora (a aba diz quantos de cada). Ranking e top 3 pelo VALOR (R$). Fechar só a partir do dia seguinte à data do evento. Depois de fechado, nada recalcula: reembolso, contestação ou pagamento atrasado viram alerta "ajustar R$ Y" para o admin resolver. Reabrir pede confirmação e só vale sem pagamento marcado e com a edição aberta no Financeiro. Pagamento = só registro (data + comprovante opcional), sem Pix automático.
+- Decisões técnicas que o Humberto deve saber:
+  - "Receita via promoters" = o que entrou (online + saldo da porta já recebido); "Vendido" = valor cheio dos pedidos. "Custo por venda" = comissões ÷ itens vendidos.
+  - O custo "Comissões de promoters" entra "a pagar" e vira "pago" sozinho quando todos recebem; não é editável à mão (para mudar, reabrir na aba Promoters).
+  - Com as comissões fechadas, "Desligar" a venda da edição (aba Ingressos) fica bloqueado: o custo está nela.
+  - O promoter vê "Fechado: R$ X" com "pago em dd/mm" ou "aguardando pagamento" (só o dele). No evento fechado o painel dele não mostra mais "quanto ganho" (a regra de hoje pode não ser a das vendas dele).
+  - Pagamento fica registrado mesmo com a edição já fechada com os sócios (só o status; o valor do custo não muda).
+
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
 - Decisões do Humberto (26/11): divisão do lucro pela **% combinada** com cada sócio; **só a Royals lança**; **ele escolhe quais comprovantes** o sócio vê; a Royals cobra **taxa de produção, mas opcional** por evento; rota **/financeiro** já com admin.
