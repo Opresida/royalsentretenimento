@@ -10,7 +10,7 @@ import { exigirAdmin, hashSenha, novoTokenSocio, type Admin } from '@/lib/financ
 import { normalizarCodigo } from '@/lib/promoters/promoters';
 import { gravarSessaoPromoter } from '@/lib/promoters/auth';
 import { aprovarConvidado, cancelarConvidado, recusarConvidado } from '@/lib/promoters/convidados';
-import { enviarEmailConvidado } from '@/lib/promoters/email';
+import { enviarEmailAcessoPromoter, enviarEmailConvidado, type ResultadoEmailAcesso } from '@/lib/promoters/email';
 
 const { prPromoters, prTrocasEquipe, finHistorico } = schema;
 export type Estado = { erro?: string; ok?: string } | null;
@@ -23,6 +23,13 @@ async function registrar(admin: Admin, acao: string, detalhe: Record<string, unk
   await db.insert(finHistorico).values({ eventoId: null, adminId: admin.id, acao, detalhe: detalhe as never });
 }
 const atualizar = () => revalidatePath('/painel/promoters', 'layout');
+
+/** frase do resultado do e-mail de acesso, para a mensagem do admin */
+const fraseAcesso = (r: ResultadoEmailAcesso, nome: string) =>
+  r === 'enviado' ? ` O e-mail de boas-vindas com o acesso foi enviado para ${nome.split(' ')[0]}.`
+    : r === 'salvo' ? ' (teste local: o e-mail de acesso foi salvo em .data/emails.)'
+      : r === 'sem_email' ? ' Sem e-mail no cadastro: mande o link de convite pelo WhatsApp.'
+        : ' O e-mail de acesso não saiu: mande o link de convite pelo WhatsApp.';
 
 /** WhatsApp: só dígitos, com DDD (10 ou 11) ou com o 55 (12 ou 13) */
 function lerWhatsapp(v: string): string | null | 'erro' {
@@ -68,9 +75,10 @@ export async function criarPromoter(_: Estado, f: FormData): Promise<Estado> {
   }
   const db = await getDb();
   const [novo] = await db.insert(prPromoters).values({ ...d, tipo, recrutadorId, status: 'ativo', convite: novoTokenSocio(), conviteExpira: new Date(Date.now() + VALIDADE) }).returning({ id: prPromoters.id });
-  await registrar(admin, 'promoter_criado', { id: novo.id, tipo, codigo: d.codigo });
+  const email = await enviarEmailAcessoPromoter(novo.id);
+  await registrar(admin, 'promoter_criado', { id: novo.id, tipo, codigo: d.codigo, emailAcesso: email });
   atualizar();
-  return { ok: `${tipo === 'recrutador' ? 'Recrutador' : 'Influencer'} ${d.nome} criado com o código ${d.codigo}. O link de convite para criar a senha aparece na lista e vale por 7 dias.` };
+  return { ok: `${tipo === 'recrutador' ? 'Recrutador' : 'Influencer'} ${d.nome} criado com o código ${d.codigo}. O link de convite para criar a senha aparece na lista e vale por 7 dias.${fraseAcesso(email, d.nome)}` };
 }
 
 export async function editarPromoter(_: Estado, f: FormData): Promise<Estado> {
@@ -111,7 +119,9 @@ export async function renovarConvitePromoter(f: FormData) {
   const id = Number(txt(f, 'id'));
   const db = await getDb();
   await db.update(prPromoters).set({ convite: novoTokenSocio(), conviteExpira: new Date(Date.now() + VALIDADE), atualizadoEm: new Date() }).where(eq(prPromoters.id, id));
-  await registrar(admin, 'promoter_convite_renovado', { id });
+  // o link novo também vai por e-mail (o anterior deixou de valer)
+  const email = await enviarEmailAcessoPromoter(id);
+  await registrar(admin, 'promoter_convite_renovado', { id, emailAcesso: email });
   atualizar();
 }
 
@@ -234,7 +244,8 @@ export async function aprovarCadastro(_: Estado, f: FormData): Promise<Estado> {
     return { erro: 'Não deu para criar o promoter agora. Confira o código e tente de novo.' };
   }
   await db.update(schema.prPedidosCadastro).set({ promoterId: novoId }).where(eq(schema.prPedidosCadastro.id, id));
-  await registrar(admin, 'cadastro_aprovado', { pedido: id, promoter: novoId, tipo, codigo });
+  const email = await enviarEmailAcessoPromoter(novoId);
+  await registrar(admin, 'cadastro_aprovado', { pedido: id, promoter: novoId, tipo, codigo, emailAcesso: email });
   atualizar();
   redirect(`/painel/promoters/gestao?aba=todos&ver=${novoId}&aprovado=1#promoter`);
 }

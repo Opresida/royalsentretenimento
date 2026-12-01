@@ -6,7 +6,7 @@ import '@/app/painel/_financeiro/financeiro.css';
 import '@/app/painel/_promoter/promoter.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Entrar na equipe · Royals Club', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata: Metadata = { title: 'Entrar na equipe · Royals Club', robots: { index: false, follow: false }, referrer: 'no-referrer', openGraph: { title: 'Entre na equipe · Royals Club', description: 'Você foi convidado para o programa de promoters da Royals. Faça seu cadastro e ganhe com cada ingresso vendido pelo seu link.', siteName: 'Royals Entretenimento', type: 'website', locale: 'pt_BR', images: [{ url: '/painel/promoters/opengraph-image', width: 1200, height: 630, alt: 'Royals Club · painel do promoter' }] }, description: 'Você foi convidado para o programa de promoters da Royals. Faça seu cadastro e ganhe com cada ingresso vendido pelo seu link.' };
 
 // LINK DE CONVITE DO RECRUTADOR (fase 2): quem se cadastra aqui entra DIRETO na equipe dele, ativo, com a própria senha.
 // Só vale com o recrutador ATIVO e o link atual dele (gerar outro link no painel derruba o anterior).

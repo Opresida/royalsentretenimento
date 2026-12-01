@@ -12,7 +12,7 @@ import { conferirSenha, hashSenha } from '@/lib/financeiro/auth';
 import { apagarSessaoPromoter, exigirPromoter, gravarSessaoPromoter } from '@/lib/promoters/auth';
 import { eventosDoPromoter } from '@/lib/promoters/area';
 import { pedirConvidado, tirarConvidado } from '@/lib/promoters/convidados';
-import { enviarEmailRedefinir } from '@/lib/promoters/email';
+import { enviarEmailAcessoPromoter, enviarEmailRedefinir } from '@/lib/promoters/email';
 import { normalizarCodigo } from '@/lib/promoters/promoters';
 import { limite } from '@/lib/tickets/portaria';
 
@@ -146,7 +146,8 @@ export async function cadastrarPelaEquipe(_: Estado, f: FormData): Promise<Estad
     if (String((e as Error)?.message ?? '').includes('pr_promoters_codigo') || String((e as { cause?: { message?: string } })?.cause?.message ?? '').includes('pr_promoters_codigo')) return { erro: `O código ${codigo} já é de outra pessoa. Escolha outro.` };
     throw e;
   }
-  await db.insert(finHistorico).values({ eventoId: null, adminId: null, acao: 'promoter_cadastro_link_recrutador', detalhe: { id: novo.id, recrutador: rec.id, codigo } as never });
+  const emailAcesso = await enviarEmailAcessoPromoter(novo.id);
+  await db.insert(finHistorico).values({ eventoId: null, adminId: null, acao: 'promoter_cadastro_link_recrutador', detalhe: { id: novo.id, recrutador: rec.id, codigo, emailAcesso } as never });
   await gravarSessaoPromoter(novo.id, senhaHash);
   redirect('/painel/promoters?bemvindo=1');
 }

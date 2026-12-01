@@ -115,3 +115,71 @@ export async function enviarEmailRedefinir(para: string, nome: string, token: st
   await enviarEmail(para, msg);
   return 'enviado';
 }
+
+/** links de evento do promoter: o painel monta o link de cada evento; no e-mail só o caminho de entrada */
+export type ResultadoEmailAcesso = 'enviado' | 'salvo' | 'desligado' | 'sem_email';
+
+/**
+ * Boas-vindas do Royals Club (pedido do Humberto, 01/12/2026): assim que o influencer ou o recrutador é lançado
+ * (criado pelo admin, aprovado da página pública ou cadastrado pelo link do recrutador), ele recebe um e-mail nominal
+ * explicando como acessar a plataforma. Com convite pendente, o botão é o link de uso único para criar a senha;
+ * se já tem senha (cadastro pelo link do recrutador), o botão leva direto para o login.
+ * Nunca lança: falha de SMTP não pode desfazer o cadastro (quem chama só registra o resultado).
+ */
+export async function enviarEmailAcessoPromoter(promoterId: number): Promise<ResultadoEmailAcesso> {
+  const db = await getDb();
+  const [p] = await db.select().from(prPromoters).where(eq(prPromoters.id, promoterId)).limit(1);
+  if (!p || p.status === 'desligado') return 'desligado';
+  if (!p.email) return 'sem_email';
+  const [rec] = p.recrutadorId ? await db.select({ nome: prPromoters.nome }).from(prPromoters).where(eq(prPromoters.id, p.recrutadorId)).limit(1) : [];
+  const base = baseSite();
+  const conviteValido = !!p.convite && !!p.conviteExpira && p.conviteExpira.getTime() > Date.now();
+  const linkSenha = conviteValido ? `${base}/painel/promoters/convite/${p.convite}` : null;
+  const linkEntrar = `${base}/painel/promoters/entrar`;
+  const primeiro = p.nome.split(' ')[0];
+  const recrutador = p.tipo === 'recrutador';
+  const papel = recrutador ? 'Recrutador' : 'Influencer';
+  const equipe = recrutador ? 'Você lidera a sua equipe de influencers.' : rec ? `Você faz parte da equipe de <b style="color:#F2EEE4">${esc(rec.nome)}</b>.` : '';
+  const passo = (n: number, t: string) => `<tr><td style="padding:10px 28px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr>
+<td valign="top" style="width:30px;color:#050505;background:#BB9E38;font-weight:bold;font-size:13px;text-align:center;height:24px;line-height:24px">${n}</td>
+<td style="padding-left:12px;color:#C9C4B8;font-size:15px;line-height:1.5">${t}</td></tr></table></td></tr>`;
+  const item = (t: string) => `<tr><td style="padding:6px 28px 0;color:#C9C4B8;font-size:14px;line-height:1.5">• ${t}</td></tr>`;
+  const botao = (href: string, rotulo: string) => `<tr><td style="padding:22px 28px 0"><a href="${esc(href)}" style="display:inline-block;background:#BB9E38;color:#050505;text-decoration:none;font-weight:bold;padding:13px 22px;font-size:14px;letter-spacing:1px">${rotulo}</a></td></tr>`;
+  const corpo = `
+<tr><td style="padding:0 28px;color:#F2EEE4;font-size:26px;font-weight:bold;line-height:1.2">Boas-vindas ao Royals Club, ${esc(primeiro)}</td></tr>
+<tr><td style="padding:14px 28px 0;color:#C9C4B8;font-size:15px;line-height:1.55">Seu cadastro no programa de promoters da Royals Entretenimento está ativo. Você entrou como <b style="color:#F2EEE4">${papel}</b>. ${equipe}</td></tr>
+<tr><td style="padding:18px 28px 0"><div style="border:1px solid #3A3833;padding:14px 16px">
+<div style="color:#A8A59D;font-size:11px;letter-spacing:3px">SEU CÓDIGO DE PROMOTER</div>
+<div style="color:#BB9E38;font-size:30px;font-weight:bold;letter-spacing:4px;margin-top:6px">${esc(p.codigo)}</div>
+<div style="color:#A8A59D;font-size:13px;margin-top:8px;line-height:1.5">É ele que marca as suas vendas. O link pronto de cada evento, já com o seu código, fica no seu painel.</div></div></td></tr>
+<tr><td style="padding:24px 28px 0;color:#BB9E38;font-size:12px;letter-spacing:3px;font-weight:bold">COMO ACESSAR</td></tr>
+${linkSenha
+    ? passo(1, 'Clique em <b style="color:#F2EEE4">CRIAR MINHA SENHA</b> aqui embaixo. O link é só seu, vale por 7 dias e funciona uma vez.')
+      + passo(2, `Depois, entre sempre por <a href="${esc(linkEntrar)}" style="color:#BB9E38">royalsentretenimento.com/painel/promoters/entrar</a> com o seu celular (ou e-mail) e a senha.`)
+      + botao(linkSenha, 'CRIAR MINHA SENHA')
+    : passo(1, `Entre por <a href="${esc(linkEntrar)}" style="color:#BB9E38">royalsentretenimento.com/painel/promoters/entrar</a> com o seu celular (ou e-mail) e a senha que você criou no cadastro.`)
+      + botao(linkEntrar, 'ENTRAR NO PAINEL')}
+<tr><td style="padding:26px 28px 0;color:#BB9E38;font-size:12px;letter-spacing:3px;font-weight:bold">O QUE VOCÊ ENCONTRA NO PAINEL</td></tr>
+${item('O seu link exclusivo de cada evento, pronto para copiar ou mandar no WhatsApp.')}
+${item('As suas vendas e quanto você vai receber em cada evento.')}
+${recrutador ? item('As vendas da sua equipe, o ranking dos seus influencers e o link de convite para trazer gente nova para o seu time.') : item('A sua posição no ranking da equipe.')}
+${item('A lista free + 2: você indica os seus convidados, a Royals aprova e eles recebem o QR da entrada por e-mail.')}
+${item('O mural de bônus, com os desafios entre as equipes e o placar ao vivo.')}
+<tr><td style="padding:24px 28px 0;color:#BB9E38;font-size:12px;letter-spacing:3px;font-weight:bold">REGRAS RÁPIDAS</td></tr>
+${item('Conta só pedido pago. Se houver reembolso, a venda sai e você é avisado no painel.')}
+${item('Vale o último link clicado pelo comprador, por 7 dias.')}
+${item('A comissão de cada evento é paga depois do evento.')}
+<tr><td style="padding:22px 28px 0;color:#7D7A72;font-size:13px;line-height:1.5">Esqueceu a senha? Use "Esqueci a senha" na tela de entrar. Qualquer dúvida, é só responder este e-mail.</td></tr>`;
+  const texto = `Royals Club · boas-vindas, ${primeiro}\n\nSeu cadastro no programa de promoters da Royals está ativo (${papel}). Seu código: ${p.codigo}.\n\n`
+    + (linkSenha ? `1) Crie sua senha (link pessoal, vale 7 dias, uso único):\n${linkSenha}\n2) Depois, entre sempre por ${linkEntrar} com o seu celular (ou e-mail) e a senha.\n` : `Entre por ${linkEntrar} com o seu celular (ou e-mail) e a senha que você criou.\n`)
+    + `\nNo painel: o seu link de cada evento, vendas, quanto vai receber, ranking, lista free + 2 e o mural de bônus.\nConta só pedido pago; a comissão é paga depois do evento.\n`;
+  const msg = { assunto: `${primeiro}, seu acesso ao Royals Club`, html: moldura(`ROYALS CLUB · ${papel.toUpperCase()}`, corpo), texto, de: 'Royals Club' };
+  try {
+    if (!emailLigado()) return (await salvarLocal(`acesso-${p.id}`, msg.html)) ? 'salvo' : 'desligado';
+    await enviarEmail(p.email, msg);
+    return 'enviado';
+  } catch (err) {
+    console.error('[promoters] e-mail de acesso', err instanceof Error ? err.message : 'erro');
+    return 'desligado';
+  }
+}

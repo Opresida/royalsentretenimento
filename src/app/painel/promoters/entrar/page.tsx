@@ -7,7 +7,7 @@ import '@/app/painel/_financeiro/financeiro.css';
 import '@/app/painel/_promoter/promoter.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Entrar · Royals Club', robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: 'Entrar · Royals Club', robots: { index: false, follow: false }, openGraph: { title: 'Entrar · Royals Club', description: 'Painel do promoter da Royals Entretenimento: seu link exclusivo, vendas, ranking e bônus.', siteName: 'Royals Entretenimento', type: 'website', locale: 'pt_BR', images: [{ url: '/painel/promoters/opengraph-image', width: 1200, height: 630, alt: 'Royals Club · painel do promoter' }] }, description: 'Painel do promoter da Royals Entretenimento: seu link exclusivo, vendas, ranking e bônus.' };
 
 // Tela 02 do storyboard: login do promoter (celular ou e-mail + a senha criada no convite). Sessão própria, separada do admin.
 export default async function EntrarPromoter({ searchParams }: { searchParams: Promise<{ senha?: string }> }) {

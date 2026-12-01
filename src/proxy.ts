@@ -11,7 +11,7 @@ import { COOKIE_PROMOTER, lerTokenPromoter } from '@/lib/promoters/sessao';
 // e o cadastro pelo link de convite do recrutador
 const LIVRES = [
   /^\/painel\/entrar\/?$/, /^\/painel\/convite\//, /^\/painel\/opengraph-image/,
-  /^\/painel\/promoters\/convite\//, /^\/painel\/promoters\/senha-criada\/?$/,
+  /^\/painel\/promoters\/convite\//, /^\/painel\/promoters\/opengraph-image/, /^\/painel\/promoters\/senha-criada\/?$/,
   /^\/painel\/promoters\/entrar\/?$/, /^\/painel\/promoters\/esqueci\/?$/, /^\/painel\/promoters\/redefinir\//, /^\/painel\/promoters\/cadastro\//,
 ];
 // área do promoter: /painel/promoters e as subpáginas, MENOS a gestão (admin)

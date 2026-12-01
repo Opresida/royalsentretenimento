@@ -6,7 +6,7 @@ import { FormSenhaPromoter } from '@/components/painel/FormulariosPromoters';
 import '@/app/painel/_financeiro/financeiro.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'Primeiro acesso · Royals Club', robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export const metadata: Metadata = { title: 'Primeiro acesso · Royals Club', robots: { index: false, follow: false }, referrer: 'no-referrer', openGraph: { title: 'Seu convite · Royals Club', description: 'Crie sua senha e acesse o painel do promoter da Royals: seu link exclusivo, vendas, ranking e bônus.', siteName: 'Royals Entretenimento', type: 'website', locale: 'pt_BR', images: [{ url: '/painel/promoters/opengraph-image', width: 1200, height: 630, alt: 'Royals Club · painel do promoter' }] }, description: 'Crie sua senha e acesse o painel do promoter da Royals: seu link exclusivo, vendas, ranking e bônus.' };
 
 // Convite do promoter (fora do login do admin, liberado no src/proxy.ts): ele cria a própria senha pelo link de uso único.
 // Mesmo padrão do convite do admin do Financeiro: token aleatório, 7 dias, senha com scrypt. Nenhuma senha passa por mensagem.
