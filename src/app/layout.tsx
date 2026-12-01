@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Archivo } from 'next/font/google';
 import { BarraIngressos } from '@/components/BarraIngressos';
+import { CapturaConvite } from '@/components/CapturaConvite';
 import { Rodape } from '@/components/Rodape';
 import { Topo } from '@/components/Topo';
 import { TransicaoPagina } from '@/components/TransicaoPagina';
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Rodape />
         <BarraIngressos e={proximo} />
         <TransicaoPagina />
+        <CapturaConvite />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ORGANIZACAO_LD) }} />
       </body>
     </html>

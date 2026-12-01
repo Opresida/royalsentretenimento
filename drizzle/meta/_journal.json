@@ -43,6 +43,20 @@
       "when": 1795912664354,
       "tag": "0005_portaria",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796135614189,
+      "tag": "0006_promoters_fase1",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796135616260,
+      "tag": "0007_varandinha_no_banco",
+      "breakpoints": true
     }
   ]
 }

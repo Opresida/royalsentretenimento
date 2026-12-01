@@ -11,7 +11,7 @@ export function CartaoEvento({ e }: { e: E }) {
   const uso = c.aportes > 0 ? c.custos / c.aportes : 0;
   const rotulo = e.status === 'fechado' ? 'Lucro líquido' : 'Resultado parcial';
   return (
-    <Link href={`/financeiro/eventos/${e.id}`} className="fin-ev">
+    <Link href={`/painel/financeiro/eventos/${e.id}`} className="fin-ev">
       <div>
         <div className="fin-ev__nome">{e.nome}</div>
         <div className="fin-ev__linha" style={{ marginTop: 8 }}>

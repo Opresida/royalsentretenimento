@@ -62,7 +62,7 @@ export type Resultado = {
   ultima?: { em: string; dispositivo: string | null } | null;
   teste?: boolean;
   viaQr?: boolean;
-  setores?: { setor: Setor; texto: string }[];
+  setores?: { setor: Setor; texto: string; cor: string; corTexto: string }[];
 };
 
 type Linha = { id: number; codigo: string; status: string; nome: string; itens: ItemPedido[]; pessoas: number; entraram: number; naPorta: number; saldoRecebido: boolean; teste: boolean };

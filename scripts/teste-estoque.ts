@@ -11,7 +11,7 @@ const ev = { slug: SLUG, capacidade: CAP } as EventoTicket;
 
 async function limpar(id: number) {
   await rodar(sql`delete from tk_pedidos where evento_id = ${id}`);
-  await rodar(sql`update tk_eventos set ocupado = 0 where id = ${id}`);
+  await rodar(sql`update tk_eventos set ocupado = 0, contadores = '{}'::jsonb where id = ${id}`);
 }
 
 let n = 0;
@@ -60,6 +60,47 @@ async function main() {
   const passouC = c.contador === c.somaPedidos && c.contador <= CAP && repetidas.every((x) => !x);
   console.log(`${passouC ? 'OK  ' : 'FALHOU'} C · 100 liberações + 150 reservas ao mesmo tempo: ${lib.filter(Boolean).length} liberadas, ${ok} novas aceitas; liberar de novo: ${repetidas.filter(Boolean).length} (tem que ser 0); lotação ${c.contador}/${CAP}, soma ${c.somaPedidos}; ${Date.now() - t0} ms`);
   resultados.push(passouC);
+
+  // D (fase 1 dos promoters): lotação própria de SETOR e lote que vira por QUANTIDADE, na mesma instrução da reserva
+  await limpar(id);
+  const SETOR = 50, LOTE = 30;
+  const item = { produto: 'teste', nome: 'Teste', qtd: 1, preco: 5000, pessoas: 1, subtotal: 5000, cobrado: 5000, naPorta: 0, setorId: 999001, loteId: 999002 };
+  // D0: só a lotação do setor (lote sem limite): aceita exatamente 50
+  const soSetor = () => reservar({
+    codigo: `S${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase(), eventoId: id, itens: [{ ...item, loteId: undefined }], pessoas: 1,
+    modalidade: 'integral', metodo: 'pix', total: 5000, valorCobrado: 5000, valorNaPorta: 0, nome: 'TESTE Setor', cpf: '00000000000', email: 'teste@exemplo.com',
+    telefone: '92900000000', minutos: 15, ip: null, teste: true, contadores: { s999001: 1 }, limites: [{ chave: 's999001', max: SETOR, tipo: 'setor' }],
+  });
+  const d0 = await Promise.allSettled(Array.from({ length: 120 }, soSetor));
+  const ok0 = d0.filter((x) => x.status === 'fulfilled' && x.value !== null).length;
+  const [l0] = await rodar(sql`select contadores, ocupado from tk_eventos where id = ${id}`);
+  const s0 = Number(((typeof l0.contadores === 'string' ? JSON.parse(l0.contadores) : l0.contadores) as Record<string, number>).s999001 ?? 0);
+  const passou0 = ok0 === SETOR && s0 === SETOR && Number(l0.ocupado) === SETOR;
+  console.log(`${passou0 ? 'OK  ' : 'FALHOU'} D0 · 120 reservas num setor de ${SETOR} lugares: ${ok0} aceitas; contador do setor ${s0}; lotação do evento ${Number(l0.ocupado)}`);
+  resultados.push(passou0);
+  await limpar(id);
+  const comSetor = () => reservar({
+    codigo: `D${Date.now().toString(36)}${(n++).toString(36)}${Math.random().toString(36).slice(2, 6)}`.toUpperCase(), eventoId: id, itens: [item], pessoas: 1,
+    modalidade: 'integral', metodo: 'pix', total: 5000, valorCobrado: 5000, valorNaPorta: 0, nome: 'TESTE Setor', cpf: '00000000000', email: 'teste@exemplo.com',
+    telefone: '92900000000', minutos: 15, ip: null, teste: true,
+    contadores: { s999001: 1, l999002: 1 }, limites: [{ chave: 's999001', max: SETOR, tipo: 'setor' }, { chave: 'l999002', max: LOTE, tipo: 'lote' }],
+  });
+  const lerCont = async () => { const [l] = await rodar(sql`select contadores from tk_eventos where id = ${id}`); const c = (typeof l.contadores === 'string' ? JSON.parse(l.contadores) : l.contadores) as Record<string, number>; return { s: Number(c.s999001 ?? 0), l: Number(c.l999002 ?? 0) }; };
+  const d1 = await Promise.allSettled(Array.from({ length: 120 }, comSetor));
+  const okD = d1.filter((x) => x.status === 'fulfilled' && x.value !== null).length;
+  const c1 = await lerCont();
+  // o lote (30) fecha antes do setor (50): tem que aceitar exatamente 30 e os contadores baterem
+  const passouD = okD === LOTE && c1.l === LOTE && c1.s === LOTE && d1.every((x) => x.status === 'fulfilled');
+  console.log(`${passouD ? 'OK  ' : 'FALHOU'} D · 120 reservas com setor de ${SETOR} e lote de ${LOTE}: ${okD} aceitas; contador do setor ${c1.s}, do lote ${c1.l}`);
+  resultados.push(passouD);
+  // E: libera 10 em paralelo (duas vezes cada) e confere que os contadores descem só 10
+  const idsD = (await rodar(sql`select id from tk_pedidos where evento_id = ${id} and status = 'pendente' limit 10`)).map((x) => Number(x.id));
+  await Promise.all([...idsD, ...idsD].map((pid) => liberar(pid, ['pendente'], 'expirado')));
+  const c2 = await lerCont();
+  const passouE = c2.s === LOTE - 10 && c2.l === LOTE - 10;
+  console.log(`${passouE ? 'OK  ' : 'FALHOU'} E · 10 liberações repetidas: contador do setor ${c2.s}, do lote ${c2.l} (esperado ${LOTE - 10})`);
+  resultados.push(passouE);
+
   await limpar(id);
   await rodar(sql`delete from tk_eventos where id = ${id}`);
   console.log(resultados.every(Boolean) ? '\nTUDO CERTO: nenhuma venda passou da lotação.' : '\nHOUVE FALHA.');

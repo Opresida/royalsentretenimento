@@ -1,7 +1,7 @@
 'use client';
 // Formulários da série recorrente: a série, os sócios dela (modelo das próximas edições) e os custos fixos.
 import { useActionState, useState, type ChangeEvent } from 'react';
-import { salvarCustoSerie, salvarSerie, salvarSocioSerie, type Estado } from '@/app/financeiro/acoes';
+import { salvarCustoSerie, salvarSerie, salvarSocioSerie, type Estado } from '@/app/painel/_financeiro/acoes';
 import { lerNumero, qtdTxt, reais, totalUnidade, unitTxt } from '@/lib/financeiro/dinheiro';
 
 function Aviso({ e }: { e: Estado }) {

@@ -2,6 +2,7 @@
 // Tudo é validado e calculado no servidor; o navegador só manda as escolhas e os dados do comprador.
 import { NextResponse, type NextRequest } from 'next/server';
 import { criarPedido, ErroPedido, type EntradaPedido } from '@/lib/tickets/pedidos';
+import { COOKIE_CONVITE } from '@/lib/promoters/promoters';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -25,7 +26,9 @@ export async function POST(req: NextRequest) {
   if (corpo?.site) return NextResponse.json({ erro: 'Pedido inválido.' }, { status: 400 }); // campo-isca
   try {
     const origem = `${req.headers.get('x-forwarded-proto') ?? 'https'}://${req.headers.get('host')}`;
-    const r = await criarPedido(corpo, { ip, origem });
+    // programa de promoters: o código do convite vem do checkout; sem ele, o do cookie do último link (?p=) clicado
+    const convite = (typeof corpo.convite === 'string' && corpo.convite) || req.cookies.get(COOKIE_CONVITE)?.value || null;
+    const r = await criarPedido({ ...corpo, convite }, { ip, origem });
     return NextResponse.json(r, { status: r.existente ? 200 : 201 });
   } catch (e) {
     if (e instanceof ErroPedido) return NextResponse.json({ erro: e.message, ...e.extra }, { status: e.codigoHttp });

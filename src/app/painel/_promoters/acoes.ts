@@ -1,0 +1,132 @@
+'use server';
+// Ações da gestão de promoters (/painel/promoters/gestao). Toda ação do admin confere o login no banco (exigirAdmin).
+// A única ação pública é definirSenhaPromoter: vale só com o token de convite (uso único, 7 dias).
+// Dados pessoais (WhatsApp, e-mail, Pix) nunca vão para log nem para o histórico.
+import { and, eq, ne } from 'drizzle-orm';
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { getDb, schema } from '@/db';
+import { exigirAdmin, hashSenha, novoTokenSocio, type Admin } from '@/lib/financeiro/auth';
+import { normalizarCodigo } from '@/lib/promoters/promoters';
+
+const { prPromoters, prTrocasEquipe, finHistorico } = schema;
+export type Estado = { erro?: string; ok?: string } | null;
+
+const txt = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
+const VALIDADE = 7 * 864e5;
+
+async function registrar(admin: Admin, acao: string, detalhe: Record<string, unknown>) {
+  const db = await getDb();
+  await db.insert(finHistorico).values({ eventoId: null, adminId: admin.id, acao, detalhe: detalhe as never });
+}
+const atualizar = () => revalidatePath('/painel/promoters', 'layout');
+
+/** WhatsApp: só dígitos, com DDD (10 ou 11) ou com o 55 (12 ou 13) */
+function lerWhatsapp(v: string): string | null | 'erro' {
+  const d = v.replace(/\D/g, '');
+  if (!d) return null;
+  return d.length >= 10 && d.length <= 13 ? d : 'erro';
+}
+const emailOk = (v: string) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+
+async function lerDados(f: FormData, id: number | null): Promise<{ erro: string } | { nome: string; whatsapp: string | null; email: string | null; pix: string | null; codigo: string }> {
+  const nome = txt(f, 'nome').replace(/\s+/g, ' ');
+  const whatsapp = lerWhatsapp(txt(f, 'whatsapp'));
+  const email = txt(f, 'email').toLowerCase();
+  const pix = txt(f, 'pix');
+  const codigo = normalizarCodigo(txt(f, 'codigo'));
+  if (nome.length < 2 || nome.length > 60) return { erro: 'Escreva o nome (até 60 letras).' };
+  if (whatsapp === 'erro') return { erro: 'WhatsApp com DDD (só números).' };
+  if (!emailOk(email)) return { erro: 'E-mail inválido.' };
+  if (pix.length > 140) return { erro: 'Chave Pix: até 140 caracteres.' };
+  if (!codigo) return { erro: 'Código do link: 3 a 20 letras ou números, sem espaço (ex.: BIA27).' };
+  const db = await getDb();
+  const [igual] = await db.select({ id: prPromoters.id }).from(prPromoters).where(and(eq(prPromoters.codigo, codigo), id ? ne(prPromoters.id, id) : undefined)).limit(1);
+  if (igual) return { erro: `O código ${codigo} já é de outra pessoa.` };
+  return { nome, whatsapp, email: email || null, pix: pix || null, codigo };
+}
+
+/** recrutador válido para receber influencer: existe, é recrutador e não está desligado */
+async function recrutadorOk(id: number) {
+  const db = await getDb();
+  const [r] = await db.select().from(prPromoters).where(eq(prPromoters.id, id)).limit(1);
+  return r && r.tipo === 'recrutador' && r.status !== 'desligado' ? r : null;
+}
+
+export async function criarPromoter(_: Estado, f: FormData): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const tipo = txt(f, 'tipo') === 'recrutador' ? 'recrutador' : 'influencer';
+  const d = await lerDados(f, null);
+  if ('erro' in d) return d;
+  let recrutadorId: number | null = null;
+  if (tipo === 'influencer') {
+    recrutadorId = Number(txt(f, 'recrutadorId')) || null;
+    if (!recrutadorId || !(await recrutadorOk(recrutadorId))) return { erro: 'Escolha o recrutador (a equipe) deste influencer.' };
+  }
+  const db = await getDb();
+  const [novo] = await db.insert(prPromoters).values({ ...d, tipo, recrutadorId, status: 'ativo', convite: novoTokenSocio(), conviteExpira: new Date(Date.now() + VALIDADE) }).returning({ id: prPromoters.id });
+  await registrar(admin, 'promoter_criado', { id: novo.id, tipo, codigo: d.codigo });
+  atualizar();
+  return { ok: `${tipo === 'recrutador' ? 'Recrutador' : 'Influencer'} ${d.nome} criado com o código ${d.codigo}. O link de convite para criar a senha aparece na lista e vale por 7 dias.` };
+}
+
+export async function editarPromoter(_: Estado, f: FormData): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const db = await getDb();
+  const [p] = await db.select().from(prPromoters).where(eq(prPromoters.id, id)).limit(1);
+  if (!p) return { erro: 'Promoter não encontrado.' };
+  const d = await lerDados(f, id);
+  if ('erro' in d) return d;
+  const status = ['ativo', 'pausado', 'desligado'].includes(txt(f, 'status')) ? txt(f, 'status') : p.status;
+  await db.update(prPromoters).set({ ...d, status, atualizadoEm: new Date() }).where(eq(prPromoters.id, id));
+  await registrar(admin, 'promoter_editado', { id, codigo: d.codigo, status, codigoAntes: p.codigo !== d.codigo ? p.codigo : undefined });
+  atualizar();
+  return { ok: status !== p.status ? `Salvo. Agora está ${status}.` : 'Salvo.' };
+}
+
+/** troca de equipe: só influencer. O histórico de vendas fica com o recrutador antigo (está gravado em cada pedido). */
+export async function trocarEquipe(_: Estado, f: FormData): Promise<Estado> {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const para = Number(txt(f, 'recrutadorId'));
+  const db = await getDb();
+  const [p] = await db.select().from(prPromoters).where(eq(prPromoters.id, id)).limit(1);
+  if (!p || p.tipo !== 'influencer') return { erro: 'Só influencer troca de equipe (recrutador não tem recrutador).' };
+  if (p.recrutadorId === para) return { erro: 'Já está nesta equipe.' };
+  const r = await recrutadorOk(para);
+  if (!r) return { erro: 'Escolha um recrutador ativo ou pausado.' };
+  await db.update(prPromoters).set({ recrutadorId: para, atualizadoEm: new Date() }).where(eq(prPromoters.id, id));
+  await db.insert(prTrocasEquipe).values({ promoterId: id, deRecrutadorId: p.recrutadorId, paraRecrutadorId: para, adminId: admin.id });
+  await registrar(admin, 'promoter_trocou_equipe', { id, de: p.recrutadorId, para });
+  atualizar();
+  return { ok: `Agora na equipe de ${r.nome}. As vendas de antes continuam com a equipe antiga.` };
+}
+
+export async function renovarConvitePromoter(f: FormData) {
+  const admin = await exigirAdmin();
+  const id = Number(txt(f, 'id'));
+  const db = await getDb();
+  await db.update(prPromoters).set({ convite: novoTokenSocio(), conviteExpira: new Date(Date.now() + VALIDADE), atualizadoEm: new Date() }).where(eq(prPromoters.id, id));
+  await registrar(admin, 'promoter_convite_renovado', { id });
+  atualizar();
+}
+
+/** pública: o promoter cria a própria senha pelo link de convite (uso único, 7 dias, scrypt) */
+export async function definirSenhaPromoter(_: Estado, f: FormData): Promise<Estado> {
+  const convite = txt(f, 'convite');
+  const senha = String(f.get('senha') ?? '');
+  const conf = String(f.get('confirmar') ?? '');
+  if (senha.length < 10) return { erro: 'A senha precisa de pelo menos 10 caracteres.' };
+  if (senha !== conf) return { erro: 'As duas senhas não são iguais.' };
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(convite)) return { erro: 'Este link expirou ou já foi usado. Peça um novo à Royals.' };
+  const db = await getDb();
+  const [p] = await db.select().from(prPromoters).where(eq(prPromoters.convite, convite)).limit(1);
+  if (!p || p.status === 'desligado' || !p.conviteExpira || p.conviteExpira.getTime() < Date.now()) return { erro: 'Este link expirou ou já foi usado. Peça um novo à Royals.' };
+  const [ok] = await db.update(prPromoters).set({ senhaHash: await hashSenha(senha), convite: null, conviteExpira: null, atualizadoEm: new Date() })
+    .where(and(eq(prPromoters.id, p.id), eq(prPromoters.convite, convite))).returning({ id: prPromoters.id });
+  if (!ok) return { erro: 'Este link expirou ou já foi usado. Peça um novo à Royals.' };
+  await db.insert(finHistorico).values({ eventoId: null, adminId: null, acao: 'promoter_senha_definida', detalhe: { id: p.id } as never });
+  // o link deixou de valer: vai para a página de confirmação (o painel do promoter é de uma fase seguinte)
+  redirect('/painel/promoters/senha-criada');
+}

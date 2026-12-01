@@ -3,7 +3,8 @@
 // Cada pedido recebe no máximo um e-mail (email_enviado_em marcado antes de enviar).
 import { and, eq, isNull } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
-import { eventoTicket, SETORES, seloSetor, setorDe } from '@/data/tickets';
+import { corSetor, seloSetor, setorDe } from '@/data/tickets';
+import { carregarEvento } from './catalogo';
 import { codigoExibido } from './codigo';
 import { payloadQr, pngQr } from './qr';
 import { brl } from './validacao';
@@ -15,15 +16,18 @@ export const emailLigado = () => process.env.TICKETS_EMAIL === '1' && !!process.
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
-export function montarEmail(d: {
+export async function montarEmail(d: {
   nome: string; codigo: string; itens: ItemPedido[]; valorCobrado: number; valorNaPorta: number; total: number; metodo: string; link: string; slug: string;
 }) {
-  const e = eventoTicket(d.slug)!;
+  // evento do catálogo (banco do /painel/eventos; reserva: src/data/tickets.ts)
+  const e = await carregarEvento(d.slug);
+  if (!e) throw new Error(`evento ${d.slug} não encontrado no catálogo`);
   const [a, m, dia] = e.data.split('-');
   const data = `${e.diaSemana}, ${dia}/${m}/${a}`;
-  const selo = (s: keyof typeof SETORES, t: string, g = false) => `<span style="display:inline-block;background:${SETORES[s].cor};color:${SETORES[s].texto};font-weight:bold;letter-spacing:${g ? 3 : 2}px;font-size:${g ? 22 : 11}px;padding:${g ? '8px 16px' : '2px 6px'}">${t}</span>`;
-  const selos = seloSetor(d.itens).map((s) => selo(s.setor, s.texto, true)).join(' ');
-  const linhas = d.itens.map((i) => `<tr><td style="padding:6px 0;color:#F2EEE4">${selo(setorDe(i.produto), setorDe(i.produto))} ${i.qtd}× ${esc(i.nome)}</td><td style="padding:6px 0;text-align:right;color:#F2EEE4">${brl(i.subtotal)}</td></tr>`).join('');
+  const onde = [e.local, e.endereco, e.cidade].filter(Boolean).join(' · ');
+  const selo = (c: { cor: string; texto: string }, t: string, g = false) => `<span style="display:inline-block;background:${c.cor};color:${c.texto};font-weight:bold;letter-spacing:${g ? 3 : 2}px;font-size:${g ? 22 : 11}px;padding:${g ? '8px 16px' : '2px 6px'}">${t}</span>`;
+  const selos = seloSetor(d.itens).map((s) => selo({ cor: s.cor, texto: s.corTexto }, esc(s.texto), true)).join(' ');
+  const linhas = d.itens.map((i) => `<tr><td style="padding:6px 0;color:#F2EEE4">${selo(corSetor(setorDe(i), i.setorCor), esc(setorDe(i)))} ${i.qtd}× ${esc(i.nome)}</td><td style="padding:6px 0;text-align:right;color:#F2EEE4">${brl(i.subtotal)}</td></tr>`).join('');
   const porta = d.valorNaPorta > 0
     ? `<tr><td style="padding:6px 0;color:#E58A4C"><b>A pagar na entrada</b></td><td style="padding:6px 0;text-align:right;color:#E58A4C"><b>${brl(d.valorNaPorta)}</b></td></tr>`
     : '';
@@ -32,7 +36,7 @@ export function montarEmail(d: {
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#0E0D0B;border-top:2px solid #BB9E38">
 <tr><td style="padding:28px 28px 8px;color:#BB9E38;font-size:12px;letter-spacing:4px;font-weight:bold">ROYALS TICKETS · PEDIDO CONFIRMADO</td></tr>
 <tr><td style="padding:0 28px;color:#F2EEE4;font-size:26px;font-weight:bold">${esc(e.nome)}</td></tr>
-<tr><td style="padding:6px 28px 0;color:#C9C4B8;font-size:15px">${data}, ${esc(e.abertura)}<br>${esc(e.local)} · ${esc(e.endereco)} · ${esc(e.cidade)}</td></tr>
+<tr><td style="padding:6px 28px 0;color:#C9C4B8;font-size:15px">${data}${e.abertura ? `, ${esc(e.abertura)}` : ''}<br>${esc(onde)}</td></tr>
 <tr><td style="padding:22px 28px 0;color:#C9C4B8;font-size:15px">Olá, ${esc(d.nome.split(' ')[0])}. Seu pagamento foi aprovado.</td></tr>
 <tr><td style="padding:18px 28px 0"><div style="border:1px solid #3A3833;padding:14px 16px;text-align:center">
 <div style="margin-bottom:14px">${selos}</div>
@@ -47,7 +51,7 @@ ${d.valorNaPorta > 0 ? `<tr><td style="padding:8px 28px 0;color:#C9C4B8;font-siz
 <tr><td style="padding:22px 28px 0"><a href="${d.link}" style="display:inline-block;background:#BB9E38;color:#050505;text-decoration:none;font-weight:bold;padding:12px 20px;font-size:14px;letter-spacing:1px">VER MEU PEDIDO</a></td></tr>
 <tr><td style="padding:26px 28px 28px;color:#7D7A72;font-size:12px;line-height:1.5">Royals Entretenimento · royalsentretenimento.com<br>Termos de compra e arrependimento: royalsentretenimento.com/termos</td></tr>
 </table></td></tr></table></body></html>`;
-  const texto = `Royals Tickets · pedido confirmado\n${e.nome} · ${data}, ${e.abertura}\n${e.local} · ${e.endereco} · ${e.cidade}\n\nCódigo do pedido: ${codigoExibido(d.codigo)}\n`
+  const texto = `Royals Tickets · pedido confirmado\n${e.nome} · ${data}${e.abertura ? `, ${e.abertura}` : ''}\n${onde}\n\nCódigo do pedido: ${codigoExibido(d.codigo)}\n`
     + `Setor: ${seloSetor(d.itens).map((s) => s.texto).join(' + ')}\n`
     + d.itens.map((i) => `${i.qtd}x ${i.nome}: ${brl(i.subtotal)}`).join('\n')
     + `\nTotal: ${brl(d.total)}\nPago agora: ${brl(d.valorCobrado)}${d.valorNaPorta ? `\nA pagar na entrada: ${brl(d.valorNaPorta)}` : ''}\n\nApresente o código e um documento com foto na entrada.\n${d.link}\n`;
@@ -77,8 +81,8 @@ export async function enviarConfirmacao(pedidoId: number) {
   if (!p) return 'ja_enviado';
   const [ev] = await db.select({ slug: tkEventos.slug }).from(tkEventos).where(eq(tkEventos.id, p.eventoId)).limit(1);
   const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://royalsentretenimento.com';
-  const msg = montarEmail({ nome: p.nome, codigo: p.codigo, itens: p.itens as ItemPedido[], valorCobrado: p.valorCobrado, valorNaPorta: p.valorNaPorta, total: p.total, metodo: p.metodo, link: `${base}/${ev.slug}/pedido/${p.codigo}`, slug: ev.slug });
   try {
+    const msg = await montarEmail({ nome: p.nome, codigo: p.codigo, itens: p.itens as ItemPedido[], valorCobrado: p.valorCobrado, valorNaPorta: p.valorNaPorta, total: p.total, metodo: p.metodo, link: `${base}/${ev.slug}/pedido/${p.codigo}`, slug: ev.slug });
     await enviarEmail(p.email, { ...msg, qr: payloadQr(p.codigo) });
     return 'enviado';
   } catch (e) {

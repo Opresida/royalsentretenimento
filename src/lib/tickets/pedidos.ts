@@ -1,10 +1,13 @@
 // Pedidos da Royals Tickets: criar (reserva + cobrança no Asaas), acompanhar, vencer e receber os avisos do Asaas.
 // O navegador só manda produto, quantidade, modalidade, método e os dados do comprador: preço, 50%, total e
-// lotação são calculados aqui, a partir de src/data/tickets.ts.
+// lotação são calculados aqui, a partir do catálogo (banco do /painel/eventos; reserva: src/data/tickets.ts).
+// Fase 1 dos promoters: o pedido guarda o setor e o lote de cada item e quem trouxe a venda (promoter + recrutador).
 import { after } from 'next/server';
 import { and, eq, gt } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
-import { eventoTicket, metadeAgora, vendaAberta, EVENTOS_TICKETS, type EventoTicket } from '@/data/tickets';
+import { metadeAgora, vendaAberta } from '@/data/tickets';
+import { carregarEvento, type EventoVenda } from './catalogo';
+import { promoterDoCodigo } from '@/lib/promoters/promoters';
 import { clienteAsaas, criarCobranca, excluirCobranca, lerCobranca, qrPix, ErroAsaas, PAGO, type PagamentoAsaas } from './asaas';
 import { codigoValido, novoCodigo, referenciaAsaas } from './codigo';
 import { payloadQr } from './qr';
@@ -15,7 +18,11 @@ import { sincronizarFinanceiro } from './financeiro';
 
 const { tkPedidos, tkEventos, tkWebhookEventos } = schema;
 
-export type ItemPedido = { produto: string; nome: string; qtd: number; preco: number; pessoas: number; subtotal: number; cobrado: number; naPorta: number };
+export type ItemPedido = {
+  produto: string; nome: string; qtd: number; preco: number; pessoas: number; subtotal: number; cobrado: number; naPorta: number;
+  // desde a fase 1 dos promoters (pedidos antigos não têm): setor e lote do momento da compra
+  setor?: string; setorId?: number | null; setorCor?: string | null; loteId?: number | null; lote?: string;
+};
 
 export class ErroPedido extends Error {
   constructor(public codigoHttp: number, mensagem: string, public extra?: Record<string, unknown>) { super(mensagem); }
@@ -23,33 +30,51 @@ export class ErroPedido extends Error {
 
 const hojeManaus = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
 
-/** monta itens e valores a partir do catálogo; nada vem de preço do navegador */
-export function calcularPedido(e: EventoTicket, entrada: { itens: { produto: string; qtd: number }[]; modalidade: string }) {
+/** monta itens e valores a partir do catálogo (preço do lote em vigor); nada vem de preço do navegador */
+export function calcularPedido(e: EventoVenda, entrada: { itens: { produto: string; qtd: number }[]; modalidade: string }) {
   const reserva = entrada.modalidade === 'reserva50';
   const itens: ItemPedido[] = [];
+  const contadores: Record<string, number> = {};
+  const limites: { chave: string; max: number; tipo: 'setor' | 'lote' }[] = [];
   for (const p of e.produtos) {
     const qtd = entrada.itens.filter((i) => i.produto === p.id).reduce((s, i) => s + (Number.isInteger(i.qtd) ? i.qtd : 0), 0);
     if (!qtd) continue;
     if (qtd < 0 || qtd > p.maxPorPedido) throw new ErroPedido(400, `${p.nome}: no máximo ${p.maxPorPedido} por pedido.`);
-    const subtotal = p.preco * qtd;
+    if (!p.ativo) throw new ErroPedido(400, 'Produto inválido.');
+    if (!p.lote) throw new ErroPedido(409, `${p.nome}: esgotado.`);
+    const preco = p.lote.preco;
+    const subtotal = preco * qtd;
     const cobrado = reserva && p.reserva50 ? metadeAgora(subtotal) : subtotal;
-    itens.push({ produto: p.id, nome: p.nome, qtd, preco: p.preco, pessoas: p.pessoas * qtd, subtotal, cobrado, naPorta: subtotal - cobrado });
+    itens.push({ produto: p.id, nome: p.nome, qtd, preco, pessoas: p.pessoas * qtd, subtotal, cobrado, naPorta: subtotal - cobrado,
+      setor: p.setor, setorId: p.setorId, setorCor: p.setorCor ?? null, loteId: p.lote.id, lote: p.lote.unico ? undefined : p.lote.nome });
+    if (p.setorId) {
+      const k = `s${p.setorId}`;
+      contadores[k] = (contadores[k] ?? 0) + p.pessoas * qtd;
+      if (p.capacidadeSetor != null && !limites.some((l) => l.chave === k)) limites.push({ chave: k, max: p.capacidadeSetor, tipo: 'setor' });
+    }
+    if (p.lote.id) {
+      const k = `l${p.lote.id}`;
+      contadores[k] = (contadores[k] ?? 0) + qtd;
+      if (p.quantidadeLote != null) limites.push({ chave: k, max: p.quantidadeLote, tipo: 'lote' });
+    }
   }
   if (entrada.itens.some((i) => !e.produtos.some((p) => p.id === i.produto))) throw new ErroPedido(400, 'Produto inválido.');
   if (!itens.length) throw new ErroPedido(400, 'Escolha ao menos um ingresso ou mesa.');
   if (reserva && !itens.some((i) => i.naPorta > 0)) throw new ErroPedido(400, 'A reserva de 50% não vale para estes itens.');
   const total = itens.reduce((s, i) => s + i.subtotal, 0);
   const valorCobrado = itens.reduce((s, i) => s + i.cobrado, 0);
-  return { itens, total, valorCobrado, valorNaPorta: total - valorCobrado, pessoas: itens.reduce((s, i) => s + i.pessoas, 0), modalidade: reserva ? 'reserva50' : 'integral' };
+  return { itens, total, valorCobrado, valorNaPorta: total - valorCobrado, pessoas: itens.reduce((s, i) => s + i.pessoas, 0), modalidade: reserva ? 'reserva50' : 'integral', contadores, limites };
 }
 
 export type EntradaPedido = {
   evento: string; itens: { produto: string; qtd: number }[]; modalidade: string; metodo: string;
   nome: string; cpf: string; email: string; celular: string; termos: boolean;
+  /** código do promoter (?p=CODIGO): vem do checkout ou do cookie do último link clicado */
+  convite?: string | null;
 };
 
 export async function criarPedido(entrada: EntradaPedido, ctx: { ip: string | null; origem: string }) {
-  const e = eventoTicket(String(entrada.evento));
+  let e = await carregarEvento(String(entrada.evento));
   if (!e) throw new ErroPedido(404, 'Evento não encontrado.');
   if (!vendaAberta(e)) throw new ErroPedido(409, 'As vendas deste evento estão encerradas.');
   const metodo = entrada.metodo === 'cartao' ? 'cartao' : entrada.metodo === 'pix' ? 'pix' : null;
@@ -63,7 +88,10 @@ export async function criarPedido(entrada: EntradaPedido, ctx: { ip: string | nu
   if (!emailValido(email)) throw new ErroPedido(400, 'E-mail inválido.');
   if (!celularValido(celular)) throw new ErroPedido(400, 'Celular inválido (DDD + 9 dígitos).');
   if (entrada.termos !== true) throw new ErroPedido(400, 'É preciso aceitar os termos de compra.');
-  const c = calcularPedido(e, { itens: Array.isArray(entrada.itens) ? entrada.itens : [], modalidade: String(entrada.modalidade) });
+  const pedidoItens = Array.isArray(entrada.itens) ? entrada.itens : [];
+  let c = calcularPedido(e, { itens: pedidoItens, modalidade: String(entrada.modalidade) });
+  // programa de promoters: só nos eventos com o programa ligado; código inválido ou promoter pausado = compra sem convite
+  const conv = e.programaPromoters ? await promoterDoCodigo(entrada.convite).catch(() => null) : null;
 
   const est = await garantirEvento(e);
   const db = await getDb();
@@ -73,18 +101,25 @@ export async function criarPedido(entrada: EntradaPedido, ctx: { ip: string | nu
   if (aberto) return { codigo: aberto.codigo, existente: true };
 
   const codigo = novoCodigo();
-  const novo = { codigo, eventoId: est.id, itens: c.itens, pessoas: c.pessoas, modalidade: c.modalidade, metodo, total: c.total, valorCobrado: c.valorCobrado,
-    valorNaPorta: c.valorNaPorta, nome, cpf, email, telefone: celular, minutos: e.reservaMinutos, ip: ctx.ip, teste: /^teste\b/i.test(nome) };
-  let id = await reservar(novo);
+  const montar = () => ({ codigo, eventoId: est.id, itens: c.itens, pessoas: c.pessoas, modalidade: c.modalidade, metodo, total: c.total, valorCobrado: c.valorCobrado,
+    valorNaPorta: c.valorNaPorta, nome, cpf, email, telefone: celular, minutos: e!.reservaMinutos, ip: ctx.ip, teste: /^teste\b/i.test(nome),
+    contadores: c.contadores, limites: c.limites, promoterId: conv?.promoterId ?? null, recrutadorId: conv?.recrutadorId ?? null, promoterCodigo: conv?.codigo ?? null });
+  let id = await reservar(montar());
   if (id === null) {
-    // lotado: antes de dizer não, solta as reservas vencidas e tenta de novo
+    // lotado (evento, setor) ou o lote virou agora: solta as reservas vencidas, relê o catálogo (preço do lote novo) e tenta de novo
     await expirarVencidos(est.id, 25);
-    id = await reservar(novo);
+    const fresco = await carregarEvento(e.slug);
+    if (fresco) { e = fresco; c = calcularPedido(e, { itens: pedidoItens, modalidade: String(entrada.modalidade) }); }
+    id = await reservar(montar());
   } else {
     after(() => expirarVencidos(est.id, 5).catch(() => {}));
   }
   if (id === null) {
     const { capacidade, ocupado } = await lerEstoque(est.id);
+    const setorCheio = e.produtos.find((p) => c.itens.some((i) => i.produto === p.id) && p.restantesSetor != null && p.restantesSetor < c.itens.filter((i) => i.setorId === p.setorId).reduce((s, i) => s + i.pessoas, 0));
+    if (setorCheio && capacidade - ocupado >= c.pessoas) {
+      throw new ErroPedido(409, setorCheio.restantesSetor ? `Restam só ${setorCheio.restantesSetor} lugares em ${setorCheio.setor}. Diminua a quantidade.` : `${setorCheio.setor}: esgotado.`, { restantes: Math.max(0, capacidade - ocupado) });
+    }
     throw new ErroPedido(409, capacidade - ocupado > 0 ? `Restam só ${capacidade - ocupado} lugares. Diminua a quantidade.` : 'Esgotado.', { restantes: Math.max(0, capacidade - ocupado) });
   }
 
@@ -249,7 +284,7 @@ export async function processarAviso(aviso: Aviso): Promise<{ ignorado?: string;
 
 /** disponibilidade por evento para o checkout (lugares livres) */
 export async function disponibilidade(slug: string) {
-  const e = EVENTOS_TICKETS[slug];
+  const e = await carregarEvento(slug);
   if (!e) return null;
   const est = await garantirEvento(e);
   return { restantes: Math.max(0, est.capacidade - est.ocupado), aberta: vendaAberta(e) };

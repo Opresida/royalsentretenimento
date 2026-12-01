@@ -24,7 +24,7 @@ async function main() {
     const codigo = String(p.codigo);
     console.log(`- ${codigo} · ${String(p.nome).split(' ')[0]} ***`);
     if (!enviar) continue;
-    const msg = montarEmail({ nome: String(p.nome), codigo, itens: (typeof p.itens === 'string' ? JSON.parse(p.itens) : p.itens) as ItemPedido[], valorCobrado: Number(p.valor_cobrado),
+    const msg = await montarEmail({ nome: String(p.nome), codigo, itens: (typeof p.itens === 'string' ? JSON.parse(p.itens) : p.itens) as ItemPedido[], valorCobrado: Number(p.valor_cobrado),
       valorNaPorta: Number(p.valor_na_porta), total: Number(p.total), metodo: String(p.metodo), link: `${base}/${p.slug}/pedido/${codigo}`, slug: String(p.slug) });
     await enviarEmail(String(p.email), { ...msg, assunto: `Seu QR de entrada · ${msg.assunto}`, qr: payloadQr(codigo) });
     console.log('  enviado');

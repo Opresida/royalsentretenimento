@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { SETORES, seloSetor, setorDe, type EventoTicket } from '@/data/tickets';
+import { corSetor, seloSetor, setorDe, type EventoTicket } from '@/data/tickets';
 import type { PedidoPublico } from '@/lib/tickets/pedidos';
 import { brl } from '@/lib/tickets/validacao';
 import './checkout.css';
@@ -94,7 +94,7 @@ export function StatusPedido({ inicial, evento, dataCurta, emailLigado }: { inic
             <dl className="tk-info__dados tk-info__dados--pedido">
               <div><dt>Evento</dt><dd>{evento.nome}</dd></div>
               <div><dt>Data</dt><dd>{evento.diaSemana}, {dataCurta} · {evento.abertura}</dd></div>
-              <div><dt>Local</dt><dd>{evento.local} · {evento.endereco} · {evento.cidade}</dd></div>
+              <div><dt>Local</dt><dd>{[evento.local, evento.endereco, evento.cidade].filter(Boolean).join(' · ')}</dd></div>
             </dl>
             <Resumo p={p} pago />
             <p className="ck-nota">{emailLigado ? 'Enviamos a confirmação para o seu e-mail. ' : ''}Guarde esta página (ou um print dela): o link e o código valem como comprovante do pedido.</p>
@@ -122,7 +122,7 @@ export function StatusPedido({ inicial, evento, dataCurta, emailLigado }: { inic
 function Selos({ itens }: { itens: PedidoPublico['itens'] }) {
   return (
     <div className="tk-selos">
-      {seloSetor(itens).map((s) => <span key={s.setor} className="tk-setor tk-setor--enorme" style={{ background: SETORES[s.setor].cor, color: SETORES[s.setor].texto }}>{s.texto}</span>)}
+      {seloSetor(itens).map((s) => <span key={s.setor} className="tk-setor tk-setor--enorme" style={{ background: s.cor, color: s.corTexto }}>{s.texto}</span>)}
     </div>
   );
 }
@@ -130,7 +130,7 @@ function Selos({ itens }: { itens: PedidoPublico['itens'] }) {
 function Resumo({ p, pago }: { p: PedidoPublico; pago?: boolean }) {
   return (
     <div className="tk-resumo">
-      <ul>{p.itens.map((i) => <li key={i.produto}><span><b className="tk-setor" style={{ background: SETORES[setorDe(i.produto)].cor, color: SETORES[setorDe(i.produto)].texto }}>{setorDe(i.produto)}</b> {i.qtd}× {i.nome}</span><span>{brl(i.subtotal)}</span></li>)}</ul>
+      <ul>{p.itens.map((i) => <li key={i.produto}><span><b className="tk-setor" style={{ background: corSetor(setorDe(i), i.setorCor).cor, color: corSetor(setorDe(i), i.setorCor).texto }}>{setorDe(i)}</b> {i.qtd}× {i.nome}</span><span>{brl(i.subtotal)}</span></li>)}</ul>
       <dl>
         <div><dt>Total do pedido</dt><dd>{brl(p.total)}</dd></div>
         <div><dt>{pago ? 'Pago' : 'A pagar agora'} ({p.metodo === 'pix' ? 'Pix' : 'cartão'})</dt><dd>{brl(p.valorCobrado)}</dd></div>

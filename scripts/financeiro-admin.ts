@@ -1,4 +1,4 @@
-// Cria (ou renova o convite de) um admin do Financeiro e imprime o link de primeiro acesso.
+// Cria (ou renova o convite de) um admin do painel (/painel, Financeiro incluso) e imprime o link de primeiro acesso.
 // Uso: DATABASE_URL=... pnpm financeiro:admin <usuario> "<Nome>" [https://site]
 // Sem DATABASE_URL usa o banco local (PGlite em .data/). Nenhuma senha é criada aqui: a pessoa define a dela pelo link.
 import { randomBytes } from 'node:crypto';
@@ -33,7 +33,7 @@ async function main() {
   if (existe) await db.update(schema.finAdmins).set({ convite, conviteExpira, ativo: true }).where(eq(schema.finAdmins.id, existe.id));
   else await db.insert(schema.finAdmins).values({ usuario: usuario.toLowerCase(), nome, senhaHash: '!', convite, conviteExpira });
   console.log(`${existe ? 'Convite renovado' : 'Admin criado'}: ${usuario.toLowerCase()}`);
-  console.log(`Link de primeiro acesso (7 dias, uso único): ${site.replace(/\/$/, '')}/financeiro/convite/${convite}`);
+  console.log(`Link de primeiro acesso (7 dias, uso único): ${site.replace(/\/$/, '')}/painel/convite/${convite}`);
   process.exit(0);
 }
 

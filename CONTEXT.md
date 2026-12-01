@@ -84,6 +84,13 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - QR + leitor na porta aprovados ("sim, vamos desenvolver isso, vai ficar massa"). Setores: o evento tem PISTA (ingresso R$ 50) e MESA (4 pessoas + narguilé, R$ 350): "saber se a pessoa é MESA ou PISTA… deixar isso mais claro". Preços e regras não mudaram.
 - Portaria só online (decisão técnica: a garantia contra entrada dupla está no banco). Mesa entra por pessoa (1/4, 2/4…) ou "Entrar todos".
 
+## Programa de promoters · ROYALS CLUB · sistema, fase 1 (01/12/2026)
+- Pedido do Humberto (Telegram 6406) e decisões 6417–6423 (memória `project_royals_programa_promoters`): 2 papéis (recrutador e influencer), só 2 níveis; link exclusivo rastreado (vale o ÚLTIMO link, 7 dias); valores POR EVENTO e por produto; o extra do recrutador sobre a equipe é PAGO POR CIMA pela Royals (R$ ou %, as duas opções no cadastro); ganha só por ingresso pago (reembolso cancela); lotes por data e/ou quantidade ("o que vier primeiro"); combo só informativo, com o "combo retirado no QR" pronto para ligar; cada evento tem a própria estrutura de venda (setores com nome livre: Pista, Front, Backstage, Camarote…).
+- Correção do Humberto (01/12): o SETOR DOS CONVIDADOS free +2 é definido POR EVENTO (vale para todos os promoters daquele evento), não por influencer.
+- Fase 1 entregue na branch `promoters-fase1` (não publicada): /painel com menu (o Financeiro foi para /painel/financeiro), eventos pelo painel, comissão por produto (só cadastro), gestão de promoters com convite, link `?p=` gravando promoter e recrutador no pedido. A Varandinha foi copiada para o banco com os mesmos ids, preços e setores (migration 0007).
+- Fora da fase 1: painéis do promoter, ranking, fechamento de comissão, aba Promoters do Financeiro, lista free +2, bônus e a página pública /promoters.
+- Nada inventado: nenhum evento, preço ou comissão real foi cadastrado; os valores de comissão ficam vazios até o admin preencher.
+
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
 - Decisões do Humberto (26/11): divisão do lucro pela **% combinada** com cada sócio; **só a Royals lança**; **ele escolhe quais comprovantes** o sócio vê; a Royals cobra **taxa de produção, mas opcional** por evento; rota **/financeiro** já com admin.

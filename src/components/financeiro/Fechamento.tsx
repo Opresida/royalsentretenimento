@@ -79,8 +79,8 @@ export function QuantoPagar({ c, linhas, socR }: { c: Conta; linhas: LinhaPagar[
         </table>
       </div>
       {c.cotasOk && soma !== totalADistribuir(c) ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 10 }}>A soma da tabela ({reais(soma)}) não bate com o total a distribuir ({reais(totalADistribuir(c))}).</p> : null}
-      {temRoyals && !socR?.configurada ? <p className="fin-sub" style={{ marginTop: 12, fontSize: 13 }}>A parte da Royals ainda não está dividida entre os sócios da Royals: <Link className="ouro" href="/financeiro/equipe#socios-royals">configure a divisão na Equipe</Link>.</p> : null}
-      {temRoyals && socR?.configurada && socR.somaBp !== 10000 ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 10 }}>As % dos sócios da Royals somam {pct(socR.somaBp, 2)}. <Link href="/financeiro/equipe#socios-royals">Ajuste na Equipe</Link>.</p> : null}
+      {temRoyals && !socR?.configurada ? <p className="fin-sub" style={{ marginTop: 12, fontSize: 13 }}>A parte da Royals ainda não está dividida entre os sócios da Royals: <Link className="ouro" href="/painel/financeiro/equipe#socios-royals">configure a divisão na Equipe</Link>.</p> : null}
+      {temRoyals && socR?.configurada && socR.somaBp !== 10000 ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 10 }}>As % dos sócios da Royals somam {pct(socR.somaBp, 2)}. <Link href="/painel/financeiro/equipe#socios-royals">Ajuste na Equipe</Link>.</p> : null}
     </>
   );
 }

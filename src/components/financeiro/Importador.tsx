@@ -2,7 +2,7 @@
 // Importar com IA: 1) escolhe o arquivo e a IA lê; 2) confere, corrige e marca o que entra; 3) lança.
 // O arquivo fica só no navegador entre os passos e vai junto no "Lançar selecionados" (vira o comprovante).
 import { useActionState, useRef, useState, useTransition } from 'react';
-import { lancarImportados, lerArquivoImportar, type Estado } from '@/app/financeiro/acoes';
+import { lancarImportados, lerArquivoImportar, type Estado } from '@/app/painel/_financeiro/acoes';
 import type { Leitura } from '@/lib/financeiro/importar';
 import { Arquivo } from './icones';
 

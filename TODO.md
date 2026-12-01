@@ -84,12 +84,22 @@
 - [x] 29/11/2026 · QR do ingresso (página do pedido + e-mail), portaria /portaria (vários celulares, entrada atômica, mesa por pessoa, saldo dos 50%), setores PISTA/MESA em tudo, portaria no Financeiro
 - [ ] Testar a câmera da /portaria num iPhone (Safari) e num Android (Chrome) de verdade antes de 06/12
 - [ ] Portaria offline (lista no aparelho) só se a internet da Nexus for ruim: hoje é só online, de propósito
-- [ ] Próximas edições da Varandinha: nova entrada em `src/data/tickets.ts` (ou virar cadastro no painel)
+- [x] 01/12/2026 · Próximas edições da Varandinha: viram cadastro no /painel/eventos (fase 1 dos promoters)
 - [ ] Revisão jurídica dos termos de compra (/termos#compra e #arrependimento)
 - [x] Checkout em prévia: /eventos/baile-das-bruxas/checkout (16/10), banner nos 3 tamanhos
 - [ ] Confirmar com a produção: lotes, meia-entrada, taxa de serviço (hoje 10% do modelo), parcelamento e classificação
 - [ ] Pagar.me: chaves (sandbox → produção), cobrança Pix/cartão no servidor, webhook, banco de pedidos/estoque por lote, reserva de 10 min, e-mail com ingresso (QR Code)
 - [ ] Abrir a venda: vendasAbertas = true, botões do site apontando para o checkout, tirar o noindex
+
+## Programa de promoters (ROYALS CLUB)
+- [x] 01/12/2026 · Fase 1 na branch `promoters-fase1` (commit local, NÃO publicada): /painel com menu, Financeiro em /painel/financeiro (redireciona do antigo), /painel/eventos (setores, produtos, lotes, comissão, duplicar), gestão de promoters + convite, `?p=CODIGO` gravando promoter e recrutador no pedido, Varandinha no banco (0007)
+- [ ] Humberto: ok para publicar a fase 1 (push na `main` roda `scripts/migrate.ts`, que aplica as migrations 0006 e 0007 no Neon `royals` antes do build). Testar antes no `royals_preview` (deploy de preview)
+- [ ] Depois de publicar: entrar no /painel/eventos e conferir a Varandinha (mesmos produtos/preços) e o resumo de vendidos; ligar o programa de promoters só nos eventos que o Humberto pedir e preencher as comissões
+- [ ] Próximas edições da Varandinha: criar pelo /painel/eventos com "Duplicar de outro evento" (não mais em `src/data/tickets.ts`)
+- [ ] Fase 2: painel do influencer e do recrutador (login com a senha do convite), ranking e mural; fase 3: aba Promoters no Financeiro + fechamento de comissões; lista free +2 com e-mail/QR; bônus; página pública /promoters com regras e "Quero ser promoter" (pedidos de cadastro já têm tabela)
+- [ ] "Combo retirado no QR" na portaria (hoje só o campo do evento)
+- [ ] O título das páginas do /painel no mesmo segmento do layout não pega o modelo "· Painel Royals" (detalhe de metadata, sem efeito no uso)
+- [ ] Lint: 3 erros antigos de `<a>` interno em /privacidade, /produtores e /termos (não mexidos nesta fase)
 
 ## Varandinha (19/10/2026)
 - [ ] Link oficial de ingressos (trocar `ingressosEmBreve` por `ingressos` + `ingressosOnde` em eventos.ts).

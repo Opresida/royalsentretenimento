@@ -6,12 +6,21 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['@electric-sql/pglite'],
   // Financeiro: o comprovante (foto já reduzida no celular ou PDF até 4 MB) vai junto do formulário do lançamento.
   experimental: { serverActions: { bodySizeLimit: '5mb' } },
-  // Royals Tickets: /<evento> leva ao checkout limpo /<evento>/checkout (só os eventos de src/data/tickets.ts)
   async redirects() {
-    return SLUGS_TICKETS.map((e) => ({ source: `/${e}`, destination: `/${e}/checkout`, permanent: false }));
+    return [
+      // O Financeiro mudou para /painel/financeiro (Programa de promoters, fase 1). Links antigos continuam valendo,
+      // inclusive os convites de primeiro acesso já enviados (/financeiro/convite/<token>).
+      { source: '/financeiro/entrar', destination: '/painel/entrar', permanent: false },
+      { source: '/financeiro/convite/:token', destination: '/painel/convite/:token', permanent: false },
+      { source: '/financeiro', destination: '/painel/financeiro', permanent: false },
+      { source: '/financeiro/:caminho*', destination: '/painel/financeiro/:caminho*', permanent: false },
+      // Royals Tickets: /<evento> leva ao checkout limpo /<evento>/checkout. Os eventos cadastrados no /painel/eventos
+      // (banco) são redirecionados por src/app/[evento]/page.tsx; estes são os do catálogo antigo no código.
+      ...SLUGS_TICKETS.map((e) => ({ source: `/${e}`, destination: `/${e}/checkout`, permanent: false })),
+    ];
   },
   // fontes e logo das imagens de compartilhamento (OG) do Financeiro, lidas do disco
-  outputFileTracingIncludes: { '/socio/**': ['./assets/**'], '/financeiro/**': ['./assets/**'] },
+  outputFileTracingIncludes: { '/socio/**': ['./assets/**'], '/painel/**': ['./assets/**'] },
 };
 
 export default nextConfig;

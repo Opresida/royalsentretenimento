@@ -142,14 +142,91 @@ export const finHistorico = pgTable('fin_historico', {
 // Preços e produtos ficam no código (src/data/tickets.ts); o banco guarda o estoque e os pedidos.
 // Estoque: `ocupado` = pessoas em pedidos pendentes (reserva de 15 min) + pagos. Só muda por UPDATE condicional
 // numa única instrução (nunca passa da capacidade, mesmo com compras simultâneas).
+// Programa de promoters, fase 1 (01/12/2026): o evento passa a ser cadastrado no /painel/eventos (cadastrado = true).
+// Linha com cadastrado = false é só o estoque de um evento do catálogo antigo (src/data/tickets.ts), que vale como
+// reserva enquanto o evento não existir no banco.
+// `contadores` (jsonb) = lugares ocupados por setor ("s<id>") e unidades por lote ("l<id>"), na MESMA linha do evento:
+// a reserva muda tudo numa única instrução com trava da linha (sem venda acima do setor nem do lote).
 export const tkEventos = pgTable('tk_eventos', {
   id: serial('id').primaryKey(),
   slug: text('slug').notNull(),
   capacidade: integer('capacidade').notNull(),
   ocupado: integer('ocupado').notNull().default(0),
   finEventoId: integer('fin_evento_id'), // edição do Financeiro que recebe as vendas (aba Ingressos)
+  cadastrado: boolean('cadastrado').notNull().default(false),
+  nome: text('nome'),
+  data: text('data'), // AAAA-MM-DD (Manaus)
+  hora: text('hora'), // HH:MM, abertura
+  local: text('local'),
+  endereco: text('endereco'),
+  cidade: text('cidade'),
+  recorrencia: text('recorrencia'),
+  lineup: jsonb('lineup'), // [{ grupo, nomes[] }]
+  reservaMinutos: integer('reserva_minutos').notNull().default(15),
+  vendasAbertas: boolean('vendas_abertas').notNull().default(false),
+  serieFinanceiro: text('serie_financeiro'), // nome da série no Financeiro: liga sozinho à edição da mesma data
+  cor: text('cor'),
+  sobreCor: text('sobre_cor'),
+  hero: jsonb('hero'), // { desktop, desktopPequeno, celular, celularPequeno, alt } (opcional)
+  og: text('og'),
+  comboNoQr: boolean('combo_no_qr').notNull().default(false), // "combo retirado" na portaria (fase 1: só o campo)
+  programaPromoters: boolean('programa_promoters').notNull().default(false),
+  setorConvidadosId: integer('setor_convidados_id'), // setor dos convidados free +2 do programa (vale para todos)
+  contadores: jsonb('contadores').notNull().default({}),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_eventos_slug').on(t.slug)]);
+
+// setor do evento (Pista, Mesa, Front, Camarote…): nome livre e lotação própria (null = só a lotação do evento)
+export const tkSetores = pgTable('tk_setores', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
+  nome: text('nome').notNull(),
+  capacidade: integer('capacidade'),
+  cor: text('cor'), // cor do selo (checkout, pedido, e-mail, portaria); vazio = automática
+  ordem: integer('ordem').notNull().default(0),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('tk_setores_evento').on(t.eventoId)]);
+
+// produto dentro do setor. `codigo` = id do produto no pedido (itens[].produto); a Varandinha manteve "ingresso" e "mesa4".
+// Comissão (só cadastro na fase 1): tipo 'reais' (valor em centavos) ou 'pct' (pontos-base, 1000 = 10%); null = vazio.
+// - influencer: por unidade vendida pelo link dele
+// - recrutador: venda própria (pelo link do recrutador)
+// - equipe: extra do recrutador sobre cada venda dos influencers dele, PAGO POR CIMA pela Royals (não sai do influencer)
+export const tkProdutos = pgTable('tk_produtos', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
+  setorId: integer('setor_id').notNull().references(() => tkSetores.id, { onDelete: 'cascade' }),
+  codigo: text('codigo').notNull(),
+  nome: text('nome').notNull(),
+  pessoas: integer('pessoas').notNull().default(1),
+  acompanha: jsonb('acompanha').notNull().default([]), // lista livre, só informativa
+  vantagens: text('vantagens'), // texto que o comprador vê
+  reserva50: boolean('reserva50').notNull().default(false),
+  maxPorPedido: integer('max_por_pedido').notNull().default(10),
+  ativo: boolean('ativo').notNull().default(true),
+  ordem: integer('ordem').notNull().default(0),
+  comInfluencerTipo: text('com_influencer_tipo'),
+  comInfluencerValor: integer('com_influencer_valor'),
+  comRecrutadorTipo: text('com_recrutador_tipo'),
+  comRecrutadorValor: integer('com_recrutador_valor'),
+  comEquipeTipo: text('com_equipe_tipo'),
+  comEquipeValor: integer('com_equipe_valor'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tk_produtos_evento_codigo').on(t.eventoId, t.codigo), index('tk_produtos_setor').on(t.setorId)]);
+
+// lote do produto: o preço que o comprador paga. Vale o primeiro lote (por ordem) que ainda está aberto:
+// vira quando passa `viraEm`, quando vende `quantidade` unidades, ou o que vier primeiro. Os dois vazios = até esgotar.
+export const tkLotes = pgTable('tk_lotes', {
+  id: serial('id').primaryKey(),
+  produtoId: integer('produto_id').notNull().references(() => tkProdutos.id, { onDelete: 'cascade' }),
+  nome: text('nome').notNull(),
+  preco: integer('preco').notNull(), // centavos
+  ordem: integer('ordem').notNull().default(0),
+  viraEm: timestamp('vira_em', { withTimezone: true }),
+  quantidade: integer('quantidade'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('tk_lotes_produto').on(t.produtoId)]);
 
 // status: pendente (reserva) · pago · expirado · cancelado · reembolsado · chargeback · falhou
 // modalidade: integral · reserva50 (paga 50% agora e o resto na porta). Valores em centavos.
@@ -186,9 +263,13 @@ export const tkPedidos = pgTable('tk_pedidos', {
   alerta: text('alerta'), // algo fora do normal para a Royals olhar (pago depois de expirar, valor diferente etc.)
   teste: boolean('teste').notNull().default(false), // pedido de teste: fora da aba e do Financeiro
   entraram: integer('entraram').notNull().default(0), // pessoas que já passaram na portaria (0 até `pessoas`)
+  // programa de promoters: quem trouxe a venda, gravado NA HORA da compra (trocar de equipe não muda o histórico)
+  promoterId: integer('promoter_id'),
+  recrutadorId: integer('recrutador_id'), // recrutador da equipe naquele momento (o próprio, se a venda é dele)
+  promoterCodigo: text('promoter_codigo'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId)]);
+}, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId)]);
 
 // avisos do Asaas já recebidos (idempotência: o mesmo id nunca é processado duas vezes)
 export const tkWebhookEventos = pgTable('tk_webhook_eventos', {
@@ -212,7 +293,58 @@ export const tkEntradas = pgTable('tk_entradas', {
   em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('tk_entradas_pedido').on(t.pedidoId), index('tk_entradas_em').on(t.em)]);
 
+// ——— Programa de promoters · ROYALS CLUB (fase 1, 01/12/2026) ———
+// Só 2 níveis: RECRUTADOR → INFLUENCER. Recrutador não tem recrutador. Status: ativo · pausado · desligado.
+// Senha criada pelo próprio promoter no link de convite de uso único (7 dias, scrypt), como o admin do Financeiro.
+// Dados pessoais (WhatsApp, e-mail, Pix) só aparecem no /painel (admin) e nunca vão para log.
+// O setor dos convidados free +2 é do EVENTO (tk_eventos.setor_convidados_id), igual para todos os promoters.
+export const prPromoters = pgTable('pr_promoters', {
+  id: serial('id').primaryKey(),
+  tipo: text('tipo').notNull(), // recrutador · influencer
+  nome: text('nome').notNull(),
+  whatsapp: text('whatsapp'),
+  email: text('email'),
+  pix: text('pix'),
+  codigo: text('codigo').notNull(), // código do link (?p=CODIGO), maiúsculas, único
+  recrutadorId: integer('recrutador_id'), // só influencer
+  status: text('status').notNull().default('ativo'),
+  senhaHash: text('senha_hash'),
+  convite: text('convite'),
+  conviteExpira: timestamp('convite_expira', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('pr_promoters_codigo').on(t.codigo), uniqueIndex('pr_promoters_convite').on(t.convite), index('pr_promoters_recrutador').on(t.recrutadorId)]);
+
+// histórico de troca de equipe (as vendas ficam no pedido; isto é só a trilha de quem mudou e quando)
+export const prTrocasEquipe = pgTable('pr_trocas_equipe', {
+  id: serial('id').primaryKey(),
+  promoterId: integer('promoter_id').notNull().references(() => prPromoters.id, { onDelete: 'cascade' }),
+  deRecrutadorId: integer('de_recrutador_id'),
+  paraRecrutadorId: integer('para_recrutador_id'),
+  adminId: integer('admin_id'),
+  em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('pr_trocas_promoter').on(t.promoterId)]);
+
+// pedidos de cadastro (o "Quero ser promoter" da página pública, numa fase seguinte). status: novo · aprovado · recusado
+export const prPedidosCadastro = pgTable('pr_pedidos_cadastro', {
+  id: serial('id').primaryKey(),
+  nome: text('nome').notNull(),
+  whatsapp: text('whatsapp'),
+  email: text('email'),
+  instagram: text('instagram'),
+  cidade: text('cidade'),
+  mensagem: text('mensagem'),
+  status: text('status').notNull().default('novo'),
+  promoterId: integer('promoter_id'), // virou promoter (aprovado)
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type TkPedido = typeof tkPedidos.$inferSelect;
+export type TkEvento = typeof tkEventos.$inferSelect;
+export type TkSetor = typeof tkSetores.$inferSelect;
+export type TkProduto = typeof tkProdutos.$inferSelect;
+export type TkLote = typeof tkLotes.$inferSelect;
+export type PrPromoter = typeof prPromoters.$inferSelect;
 
 export type FinEvento = typeof finEventos.$inferSelect;
 export type FinSocio = typeof finSocios.$inferSelect;

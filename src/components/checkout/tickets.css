@@ -61,3 +61,12 @@
 .tk-qr span { font-size: 14px; line-height: 1.45; color: var(--text-secondary); max-width: 420px; }
 .tk-qr small { font-size: 13px; color: #A8A59D; }
 .tk-qr__porta { font-size: 18px; color: var(--event-accent); }
+
+/* Programa de promoters (fase 1): faixa do convite, "o que acompanha" e o lote em vigor */
+.tk-convite { margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px var(--gutter); border-top: 1px solid var(--royal-gold); border-bottom: 1px solid var(--royal-gold); background: rgba(187, 158, 56, .08); color: var(--royal-gold); font-size: 14px; letter-spacing: .02em; text-align: center; }
+.tk-convite svg { width: 18px; height: 18px; flex: none; }
+.tk-convite b { color: var(--royal-ivory); font-weight: var(--weight-bold); }
+.tk-extra { padding: 0 20px 16px; margin-top: -6px; }
+.tk-acompanha { margin: 0 0 4px; font-size: 13px; color: #C9C4B8; }
+.tk-acompanha b { color: var(--royal-ivory); font-weight: var(--weight-semibold); }
+.tk-lote { margin: 0; font-size: 13px; font-weight: var(--weight-semibold); letter-spacing: .02em; color: var(--royal-gold); }

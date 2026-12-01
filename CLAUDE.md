@@ -9,4 +9,6 @@
 - Playwright local: `localhost:3500` (no 127.0.0.2 o dev do Next não hidrata).
 - Conferência visual: Playwright em 1440 e 390 px. Atenção: o navegador do Playwright abre o localhost com zoom de 75% (pedir largura × 0,75 e conferir `innerWidth`).
 - Publicação (push na `main` → Vercel) só com o ok do Humberto.
+- Área interna em `/painel` (Financeiro em `/painel/financeiro`; `/financeiro` redireciona). Toda página e Server Action do painel chama `exigirAdmin()` no topo: o layout NÃO protege. Rotas novas livres (sem admin) precisam entrar no `LIVRES` de `src/proxy.ts`.
+- Evento à venda novo = cadastro no `/painel/eventos` (banco), não mais `src/data/tickets.ts` (ficou de reserva). Scripts e o dev NÃO abrem o PGlite ao mesmo tempo: derrube o dev antes de rodar `scripts/teste-estoque.ts`.
 - Topo da home: é do próximo evento com ingresso; sem evento, é o casting (`HERO_CASTING`, vídeo `Royals-Hero-Artistas-*` do remotion-studio) e a barra do celular mostra `AVISO_SEM_EVENTO`. Evento que passou só sai do topo com um novo deploy (o site é estático).

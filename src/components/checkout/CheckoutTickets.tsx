@@ -2,7 +2,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { SETORES, type EventoTicket } from '@/data/tickets';
+import { corSetor } from '@/data/tickets';
+import type { EventoVenda, ProdutoVenda } from '@/lib/tickets/catalogo';
 import { brl, celularValido, cpfValido, emailValido, mascaraCelular, mascaraCpf, nomeValido } from '@/lib/tickets/validacao';
 import './checkout.css';
 import './tickets.css';
@@ -11,12 +12,20 @@ import './tickets.css';
 // (Checkout.tsx). O valor mostrado é só a conta para a pessoa ver: o servidor recalcula tudo a partir do catálogo.
 // Pix: o QR aparece na página do pedido. Cartão: a pessoa paga na página segura do Asaas (o número do cartão
 // nunca passa pelo nosso servidor) e volta para a página do pedido.
+// Fase 1 dos promoters: setores com nome livre e lotação própria, preço do lote em vigor, "o que acompanha" e a faixa
+// "Você veio pelo convite de <nome>" (o código do promoter vai junto no pedido).
 
 type Metodo = 'pix' | 'cartao';
 type Modalidade = 'integral' | 'reserva50';
 type Form = { nome: string; email: string; cpf: string; celular: string; termos: boolean; site: string };
 
-export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: EventoTicket; restantes: number; dataCurta: string }) {
+const dataHora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Manaus', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace(',', ' às');
+
+/** pessoas já escolhidas no mesmo setor do produto (para não passar da lotação do setor) */
+const noSetor = (produtos: ProdutoVenda[], qtd: Record<string, number>, p: ProdutoVenda) =>
+  produtos.filter((x) => x.setorId != null && x.setorId === p.setorId).reduce((s, x) => s + (qtd[x.id] || 0) * x.pessoas, 0);
+
+export function CheckoutTickets({ evento, restantes, dataCurta, convite }: { evento: EventoVenda; restantes: number; dataCurta: string; convite?: { codigo: string; nome: string } | null }) {
   const router = useRouter();
   const [qtd, setQtd] = useState<Record<string, number>>({});
   const [modalidade, setModalidade] = useState<Modalidade>('integral');
@@ -62,6 +71,8 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
     const atual = q[id] || 0;
     const novo = Math.max(0, Math.min(p.maxPorPedido, atual + d));
     if (d > 0 && conta.pessoas + p.pessoas > restantes) return q;
+    if (d > 0 && p.restantesSetor != null && noSetor(evento.produtos, q, p) + p.pessoas > p.restantesSetor) return q;
+    if (d > 0 && p.lote?.restam != null && atual + 1 > p.lote.restam) return q;
     return { ...q, [id]: novo };
   });
 
@@ -74,7 +85,7 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
       const r = await fetch('/api/tickets/pedidos', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          evento: evento.slug, itens: conta.itens.map((i) => ({ produto: i.p.id, qtd: i.q })), modalidade: modalidadeEfetiva, metodo,
+          evento: evento.slug, itens: conta.itens.map((i) => ({ produto: i.p.id, qtd: i.q })), modalidade: modalidadeEfetiva, metodo, convite: convite?.codigo ?? null,
           nome: form.nome, email: form.email, cpf: form.cpf, celular: form.celular, termos: form.termos, site: form.site,
         }),
       });
@@ -90,7 +101,7 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
   const cta = esgotado ? 'Esgotado' : !conta.itens.length ? 'Escolha seus ingressos' : enviando ? 'Gerando pagamento…'
     : `${metodo === 'pix' ? 'Pagar com Pix' : 'Pagar com cartão'} · ${brl(conta.agora)}`;
   const estilo = { '--event-accent': evento.cor, '--event-on-accent': evento.sobreCor } as React.CSSProperties;
-  const local = `${evento.local} · ${evento.endereco} · ${evento.cidade}`;
+  const local = [evento.local, evento.endereco, evento.cidade].filter(Boolean).join(' · ');
 
   return (
     <div className="ck tk" style={estilo}>
@@ -102,13 +113,22 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
         <span className="ck-seguro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" /><rect x="5" y="10" width="14" height="10" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>Compra segura</span>
       </header>
 
-      <section className="tk-hero" aria-labelledby="tk-titulo">
-        <picture>
-          <source media="(min-width: 900px)" srcSet={`${evento.hero.desktopPequeno} 1440w, ${evento.hero.desktop} 2400w`} sizes="100vw" />
-          { }
-          <img src={evento.hero.celular} srcSet={`${evento.hero.celularPequeno} 720w, ${evento.hero.celular} 1080w`} sizes="100vw" alt={evento.hero.alt} fetchPriority="high" />
-        </picture>
-      </section>
+      {convite ? (
+        <p className="tk-convite" role="status">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4 17l-1-9 5 4 4-7 4 7 5-4-1 9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="miter" /></svg>
+          <span>Você veio pelo convite de <b>{convite.nome}</b></span>
+        </p>
+      ) : null}
+
+      {evento.hero ? (
+        <section className="tk-hero" aria-labelledby="tk-titulo">
+          <picture>
+            <source media="(min-width: 900px)" srcSet={`${evento.hero.desktopPequeno} 1440w, ${evento.hero.desktop} 2400w`} sizes="100vw" />
+            { }
+            <img src={evento.hero.celular} srcSet={`${evento.hero.celularPequeno} 720w, ${evento.hero.celular} 1080w`} sizes="100vw" alt={evento.hero.alt} fetchPriority="high" />
+          </picture>
+        </section>
+      ) : null}
 
       <section className="tk-info">
         <div>
@@ -117,8 +137,8 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
         </div>
         <dl className="tk-info__dados">
           <div><dt>Data</dt><dd>{evento.diaSemana}, {dataCurta}</dd></div>
-          <div><dt>Horário</dt><dd>{evento.abertura}</dd></div>
-          <div><dt>Local</dt><dd>{local}</dd></div>
+          {evento.abertura ? <div><dt>Horário</dt><dd>{evento.abertura}</dd></div> : null}
+          {local ? <div><dt>Local</dt><dd>{local}</dd></div> : null}
           {evento.lineup.map((g) => <div key={g.grupo}><dt>{g.grupo}</dt><dd>{g.nomes.join(' · ')}</dd></div>)}
         </dl>
       </section>
@@ -130,20 +150,39 @@ export function CheckoutTickets({ evento, restantes, dataCurta }: { evento: Even
             <div className="ck-ingressos">
               {evento.produtos.map((p) => {
                 const q = qtd[p.id] || 0;
-                const semLugar = p.pessoas > restantes - conta.pessoas + q * p.pessoas;
+                const setorLivre = p.restantesSetor != null ? p.restantesSetor - noSetor(evento.produtos, qtd, p) : Infinity;
+                const semLugar = p.pessoas > restantes - conta.pessoas + q * p.pessoas || p.pessoas > setorLivre || (p.lote?.restam != null && q >= p.lote.restam);
+                const esgotou = !p.lote || p.pessoas > restantes || (p.restantesSetor != null && p.pessoas > p.restantesSetor);
+                const cor = corSetor(p.setor, p.setorCor);
+                const lote = p.lote && !p.lote.unico ? p.lote : null;
                 return (
-                  <article key={p.id} className="ck-ingresso" data-ativo={q > 0} data-esgotado={p.pessoas > restantes}>
+                  <article key={p.id} className="ck-ingresso" data-ativo={q > 0} data-esgotado={esgotou}>
                     <header>
-                      <div><span className="tk-setor tk-setor--grande" style={{ background: SETORES[p.setor].cor, color: SETORES[p.setor].texto }}>{p.setor}</span><h3>{p.nome}</h3><p>{p.descricao}</p></div>
-                      <div className="ck-selos">{p.pessoas > restantes ? <span className="ck-selo ck-selo--mudo">Esgotado</span> : p.reserva50 ? <span className="ck-selo">Reserva com 50%</span> : null}</div>
+                      <div>
+                        <span className="tk-setor tk-setor--grande" style={{ background: cor.cor, color: cor.texto }}>{p.setor}</span><h3>{p.nome}</h3>{p.descricao ? <p>{p.descricao}</p> : null}
+                      </div>
+                      <div className="ck-selos">{esgotou ? <span className="ck-selo ck-selo--mudo">Esgotado</span> : p.reserva50 ? <span className="ck-selo">Reserva com 50%</span> : null}</div>
                     </header>
+                    {p.acompanha.length || (lote && !esgotou) ? (
+                      <div className="tk-extra">
+                        {p.acompanha.length ? <p className="tk-acompanha"><b>Acompanha:</b> {p.acompanha.join(' · ')}</p> : null}
+                        {lote && !esgotou ? (
+                          <p className="tk-lote">
+                            {lote.nome}
+                            {lote.restam != null && lote.restam <= 10 ? ` · ${lote.restam === 1 ? 'resta 1' : `restam ${lote.restam}`} neste lote` : ''}
+                            {lote.viraEm ? ` · vira ${dataHora(lote.viraEm)}` : ''}
+                            {lote.proximoPreco != null ? ` · depois ${brl(lote.proximoPreco)}` : ''}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="ck-linha">
                       <div><b>{p.pessoas > 1 ? `${p.pessoas} pessoas` : '1 pessoa'}</b><small>Preço final, sem taxa de serviço</small></div>
                       <strong>{brl(p.preco)}</strong>
                       <div className="ck-passo">
                         <button type="button" aria-label={`Menos ${p.nome}`} onClick={() => passo(p.id, -1)} disabled={!q}>−</button>
                         <output aria-live="polite">{q}</output>
-                        <button type="button" aria-label={`Mais ${p.nome}`} onClick={() => passo(p.id, 1)} disabled={q >= p.maxPorPedido || semLugar}>+</button>
+                        <button type="button" aria-label={`Mais ${p.nome}`} onClick={() => passo(p.id, 1)} disabled={q >= p.maxPorPedido || semLugar || esgotou}>+</button>
                       </div>
                     </div>
                   </article>

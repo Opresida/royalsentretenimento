@@ -47,7 +47,7 @@ export async function adminAtual(): Promise<Admin | null> {
 
 export async function exigirAdmin(): Promise<Admin> {
   const a = await adminAtual();
-  if (!a) redirect('/financeiro/entrar');
+  if (!a) redirect('/painel/entrar');
   return a;
 }
 

@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import type { Resultado } from '@/lib/tickets/portaria';
-import { SETORES } from '@/data/tickets';
 
 // Leitor da portaria: câmera traseira (BarcodeDetector quando o navegador tem; senão jsQR, que funciona no iPhone),
 // código digitado e foto do QR. Depois de cada leitura a câmera PAUSA até tocar em "Próximo" (não conta duas vezes
@@ -179,7 +178,7 @@ function Painel({ estado, ocupado, acao, proximo }: { estado: NonNullable<Estado
   const unico = r.setores?.length === 1 ? r.setores[0] : null;
   const setor = r.setores?.length ? (
     <div className="pt-setores">{r.setores.map((s) => (
-      <span key={s.setor} className="pt-setor" style={{ background: SETORES[s.setor].cor, color: SETORES[s.setor].texto }}>
+      <span key={s.setor} className="pt-setor" style={{ background: s.cor, color: s.corTexto }}>
         {unico && r.pessoas && r.pessoas > 1 && ['liberado', 'ja_entrou', 'outro'].includes(r.situacao) ? `${s.setor} · ${r.entraram}/${r.pessoas}` : s.texto}
       </span>
     ))}</div>

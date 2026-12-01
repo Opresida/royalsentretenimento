@@ -1,7 +1,7 @@
 'use client';
 // Formulários pequenos do Financeiro: entrar, evento, sócio, equipe; e o copiar link do sócio.
 import { useActionState, useState, type ChangeEvent } from 'react';
-import { criarAdmin, definirSenha, entrar, salvarEvento, salvarSocio, salvarSociosRoyals, trocarSenha, type Estado } from '@/app/financeiro/acoes';
+import { criarAdmin, definirSenha, entrar, salvarEvento, salvarSocio, salvarSociosRoyals, trocarSenha, type Estado } from '@/app/painel/_financeiro/acoes';
 
 function Aviso({ e }: { e: Estado }) {
   if (e?.erro) return <p className="fin-aviso fin-aviso--erro" role="alert">{e.erro}</p>;

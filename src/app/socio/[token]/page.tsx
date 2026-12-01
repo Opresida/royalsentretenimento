@@ -11,7 +11,7 @@ import { QuadroFontes } from '@/components/financeiro/QuadroFontes';
 import { fontesDoEvento, STATUS_EVENTO } from '@/lib/financeiro/calculo';
 import { lerEvento, socioPorToken } from '@/lib/financeiro/dados';
 import { dataCurta, dataLonga, pct, reais } from '@/lib/financeiro/dinheiro';
-import '../../financeiro/financeiro.css';
+import '@/app/painel/_financeiro/financeiro.css';
 
 export const dynamic = 'force-dynamic';
 

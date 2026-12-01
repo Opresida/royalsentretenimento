@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { alternarMostrar } from '@/app/financeiro/acoes';
+import { alternarMostrar } from '@/app/painel/_financeiro/acoes';
 import type { FinLancamento } from '@/db/schema';
 import { dataCurta, detalheUnidade, reais } from '@/lib/financeiro/dinheiro';
 import { Clipe, Olho, OlhoFechado } from './icones';
@@ -24,7 +24,7 @@ export function ListaLancamentos({ lancs, vazio, socios, travado }: { lancs: Fin
           const editavel = l.origem !== 'fechamento' && !automatico && !travado;
           return (
             <li key={l.id} className="fin-item">
-              {editavel ? <Link className="fin-item__desc" href={`/financeiro/lancar?id=${l.id}`}>{l.descricao}{un(l)}</Link> : <span className="fin-item__desc">{l.descricao}{un(l)}</span>}
+              {editavel ? <Link className="fin-item__desc" href={`/painel/financeiro/lancar?id=${l.id}`}>{l.descricao}{un(l)}</Link> : <span className="fin-item__desc">{l.descricao}{un(l)}</span>}
               <span className={`fin-item__valor ${l.tipo === 'receita' ? 'verde' : 'vermelho'}`}>{l.tipo === 'receita' ? '+ ' : '− '}{reais(l.valor)}</span>
               <span className="fin-item__meta">
                 <span className="fin-item__data">{dataCurta(l.data)}</span>
@@ -33,7 +33,7 @@ export function ListaLancamentos({ lancs, vazio, socios, travado }: { lancs: Fin
                 <span>
                   {l.comprovanteId ? (
                     <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <a className="fin-clip" href={`/financeiro/comprovante/${l.comprovanteId}`} target="_blank" rel="noreferrer"><Clipe />ver</a>
+                      <a className="fin-clip" href={`/painel/financeiro/comprovante/${l.comprovanteId}`} target="_blank" rel="noreferrer"><Clipe />ver</a>
                       {socios ? (
                         <form action={alternarMostrar} style={{ display: 'inline' }}>
                           <input type="hidden" name="id" value={l.id} />

@@ -8,7 +8,7 @@ import { STATUS_EVENTO } from '@/lib/financeiro/calculo';
 import { edicoesDoSocioDaSerie, lerSerieCurta, serieSocioPorToken } from '@/lib/financeiro/dados';
 import { dataLonga, pct, reais } from '@/lib/financeiro/dinheiro';
 import { diaDaSemana, FREQUENCIAS } from '@/lib/financeiro/serie';
-import '../../../financeiro/financeiro.css';
+import '@/app/painel/_financeiro/financeiro.css';
 
 export const dynamic = 'force-dynamic';
 

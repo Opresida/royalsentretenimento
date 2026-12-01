@@ -1,12 +1,17 @@
 // Royals Tickets · eventos à venda pelo site com pagamento no Asaas (pedido do Humberto em 28/11/2026).
+// DESDE A FASE 1 DOS PROMOTERS (01/12/2026) os eventos são cadastrados no /painel/eventos (banco). Esta lista é só a
+// RESERVA: vale enquanto o evento não estiver cadastrado no banco (src/lib/tickets/catalogo.ts). A Varandinha foi
+// copiada para o banco pela migration 0007, com os mesmos ids, preços, lotação e setores.
 // Rota limpa: /<slug>/checkout (só os slugs desta lista existem; nada colide com /sobre, /eventos, /financeiro…).
 // Valores em CENTAVOS. O servidor calcula tudo a partir daqui: o navegador só manda produto e quantidade.
 // Regra: nada inventado. Preço, produtos, lotação, data, local e line-up são os que o Humberto passou.
 
 export type ProdutoTicket = {
+  /** código do produto no pedido (itens[].produto). A Varandinha mantém "ingresso" e "mesa4". */
   id: string;
   nome: string;
   descricao: string;
+  /** preço do lote atual (centavos) */
   preco: number;
   /** pessoas que o produto ocupa na lotação (mesa para 4 = 4) */
   pessoas: number;
@@ -14,26 +19,46 @@ export type ProdutoTicket = {
   reserva50: boolean;
   /** limite técnico por pedido (contra compra em massa, Decreto 13.108/2026, art. 4º, I). Ajustável. */
   maxPorPedido: number;
-  /** setor do evento (pedido do Humberto, 29/11: "saber se a pessoa é MESA ou PISTA") */
+  /** setor do evento (pedido do Humberto, 29/11: "saber se a pessoa é MESA ou PISTA"). Nome livre desde a fase 1 dos promoters. */
   setor: Setor;
+  /** cor do selo do setor (vazio = PISTA/MESA nas cores de sempre, outros em ouro) */
+  setorCor?: string | null;
 };
 
-export type Setor = 'PISTA' | 'MESA';
-/** cor de cada setor (selo no checkout, no pedido, no e-mail, no QR e na portaria) */
-export const SETORES: Record<Setor, { cor: string; texto: string; rotulo: string }> = {
+/** setor = nome livre em maiúsculas (PISTA, MESA, FRONT, CAMAROTE…) */
+export type Setor = string;
+/** cor de cada setor conhecido (selo no checkout, no pedido, no e-mail, no QR e na portaria) */
+export const SETORES: Record<string, { cor: string; texto: string; rotulo: string }> = {
   PISTA: { cor: '#F28C28', texto: '#140A00', rotulo: 'Pista' },
   MESA: { cor: '#1F4FA3', texto: '#FFFFFF', rotulo: 'Mesa' },
 };
-/** setor pelo id do produto (vale também para pedidos antigos, que guardaram o nome "Ingresso individual") */
-export const setorDe = (produto: string): Setor => (produto.startsWith('mesa') ? 'MESA' : 'PISTA');
-/** selo curto: "PISTA" · "MESA (4 pessoas)" · "MESA ×2 (8 pessoas)" */
-export function seloSetor(itens: { produto: string; qtd: number; pessoas: number }[]): { setor: Setor; texto: string }[] {
-  const por = new Map<Setor, { qtd: number; pessoas: number }>();
-  for (const i of itens) { const s = setorDe(i.produto); const a = por.get(s) ?? { qtd: 0, pessoas: 0 }; por.set(s, { qtd: a.qtd + i.qtd, pessoas: a.pessoas + i.pessoas }); }
-  return [...por.entries()].map(([setor, v]) => ({
-    setor,
-    texto: setor === 'MESA' ? `MESA${v.qtd > 1 ? ` ×${v.qtd}` : ''} (${v.pessoas} pessoas)` : `PISTA${v.qtd > 1 ? ` ×${v.qtd}` : ''}`,
-  }));
+/** texto legível sobre a cor do selo (preto ou branco, pelo brilho da cor) */
+function textoSobre(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return '#050505';
+  const n = parseInt(m[1], 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.55 ? '#140A00' : '#FFFFFF';
+}
+/** cor do selo de um setor: a cor cadastrada no setor, senão a dos setores conhecidos, senão o ouro da Royals */
+export function corSetor(setor: string, cor?: string | null): { cor: string; texto: string } {
+  if (cor && /^#[0-9a-f]{6}$/i.test(cor)) return { cor, texto: textoSobre(cor) };
+  const k = SETORES[setor.toUpperCase()];
+  return k ? { cor: k.cor, texto: k.texto } : { cor: '#BB9E38', texto: '#050505' };
+}
+type ItemComSetor = { produto: string; setor?: string | null; setorCor?: string | null };
+/** setor do item do pedido. Pedidos da fase 1 em diante guardam o setor; os antigos (Varandinha até 01/12) vão pelo id
+ *  do produto ("mesa…" = MESA, o resto = PISTA), que vale também para quem guardou o nome "Ingresso individual". */
+export const setorDe = (item: string | ItemComSetor): Setor =>
+  typeof item === 'string' ? (item.startsWith('mesa') ? 'MESA' : 'PISTA') : (item.setor || (item.produto.startsWith('mesa') ? 'MESA' : 'PISTA'));
+/** selo curto: "PISTA" · "MESA (4 pessoas)" · "MESA ×2 (8 pessoas)" · "CAMAROTE (10 pessoas)" */
+export function seloSetor(itens: (ItemComSetor & { qtd: number; pessoas: number })[]): { setor: Setor; texto: string; cor: string; corTexto: string }[] {
+  const por = new Map<Setor, { qtd: number; pessoas: number; cor?: string | null }>();
+  for (const i of itens) { const s = setorDe(i); const a = por.get(s) ?? { qtd: 0, pessoas: 0, cor: i.setorCor }; por.set(s, { qtd: a.qtd + i.qtd, pessoas: a.pessoas + i.pessoas, cor: a.cor ?? i.setorCor }); }
+  return [...por.entries()].map(([setor, v]) => {
+    const c = corSetor(setor, v.cor);
+    return { setor, cor: c.cor, corTexto: c.texto, texto: `${setor}${v.qtd > 1 ? ` ×${v.qtd}` : ''}${v.pessoas > v.qtd ? ` (${v.pessoas} pessoas)` : ''}` };
+  });
 }
 
 export type EventoTicket = {
@@ -56,8 +81,8 @@ export type EventoTicket = {
   produtos: ProdutoTicket[];
   cor: string;
   sobreCor: string;
-  hero: { desktop: string; desktopPequeno: string; celular: string; celularPequeno: string; alt: string };
-  og: string;
+  hero?: { desktop: string; desktopPequeno: string; celular: string; celularPequeno: string; alt: string } | null;
+  og?: string | null;
 };
 
 export const EVENTOS_TICKETS: Record<string, EventoTicket> = {

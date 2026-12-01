@@ -6,7 +6,8 @@
 //   Bilheteria recebida, saldo dos 50% a receber na porta e as tarifas do Asaas. São recalculados a cada mudança,
 //   não somam duas vezes e não são editáveis à mão. Pedidos de teste ficam de fora.
 import { sql } from 'drizzle-orm';
-import { EVENTOS_TICKETS, setorDe, type EventoTicket, type Setor } from '@/data/tickets';
+import { corSetor, setorDe, type Setor } from '@/data/tickets';
+import { carregarEvento, type EventoVenda } from './catalogo';
 import { rodar, OCUPA } from './estoque';
 import type { ItemPedido } from './pedidos';
 
@@ -16,7 +17,8 @@ const PAGOS = ['pago', 'chargeback'];
 
 type TkLinha = { id: number; slug: string; capacidade: number; ocupado: number; finEventoId: number | null };
 
-function config(slug: string): EventoTicket | undefined { return EVENTOS_TICKETS[slug]; }
+// catálogo do evento (banco do /painel/eventos; reserva: src/data/tickets.ts)
+async function config(slug: string): Promise<EventoVenda | undefined> { return carregarEvento(slug); }
 
 async function lerTk(where: ReturnType<typeof sql>): Promise<TkLinha[]> {
   const r = await rodar(sql`select id, slug, capacidade, ocupado, fin_evento_id from tk_eventos ${where} order by id`);
@@ -29,7 +31,7 @@ async function vincular(tk: TkLinha): Promise<number | null> {
     const [ok] = await rodar(sql`select id from fin_eventos where id = ${tk.finEventoId}`);
     if (ok) return tk.finEventoId;
   }
-  const c = config(tk.slug);
+  const c = await config(tk.slug);
   let achado: number | null = null;
   if (c?.serieFinanceiro) {
     const [ed] = await rodar(sql`
@@ -73,7 +75,7 @@ async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
 }
 
 /** números do evento de venda (só pedidos reais; os de teste ficam fora) */
-function resumir(c: EventoTicket | undefined, tk: TkLinha, todos: PedidoLinha[]) {
+function resumir(c: EventoVenda | undefined, tk: TkLinha, todos: PedidoLinha[]) {
   const reais = todos.filter((p) => !p.teste);
   const pagos = reais.filter((p) => PAGOS.includes(p.status));
   const produtos = (c?.produtos ?? []).map((pr) => {
@@ -85,7 +87,8 @@ function resumir(c: EventoTicket | undefined, tk: TkLinha, todos: PedidoLinha[])
       // o líquido do Asaas é por cobrança: divide entre os itens na proporção do que cada um cobrou
       liquido += p.valorLiquido != null && p.valorCobrado ? Math.round((p.valorLiquido * i.cobrado) / p.valorCobrado) : i.cobrado;
     }
-    return { id: pr.id, nome: pr.nome, preco: pr.preco, pessoas: pr.pessoas, qtd, bruto, cobrado, liquido, naPorta, portaRecebida };
+    const cor = corSetor(pr.setor, pr.setorCor);
+    return { id: pr.id, nome: pr.nome, preco: pr.preco, pessoas: pr.pessoas, setor: pr.setor, cor: cor.cor, corTexto: cor.texto, qtd, bruto, cobrado, liquido, naPorta, portaRecebida };
   });
   const pendentes = reais.filter((p) => p.status === 'pendente');
   const reservas50 = pagos.filter((p) => p.modalidade === 'reserva50');
@@ -102,16 +105,18 @@ function resumir(c: EventoTicket | undefined, tk: TkLinha, todos: PedidoLinha[])
     // portaria
     entraram: pagos.reduce((s, p) => s + p.entraram, 0),
     // por setor: vendidos (pessoas) e entraram. Pedido com os dois setores conta as entradas à parte ("misto").
-    porSetor: (['PISTA', 'MESA'] as Setor[]).map((setor) => {
+    // setores do catálogo (na ordem do evento) + os que só aparecem em pedidos antigos
+    porSetor: [...new Set<Setor>([...(c?.produtos ?? []).map((pr) => pr.setor), ...pagos.flatMap((p) => p.itens.map((i) => setorDe(i)))])].map((setor) => {
       let vendidos = 0, entraram = 0;
       for (const p of pagos) {
-        const set = new Set(p.itens.map((i) => setorDe(i.produto)));
-        vendidos += p.itens.filter((i) => setorDe(i.produto) === setor).reduce((s, i) => s + i.pessoas, 0);
+        const set = new Set(p.itens.map((i) => setorDe(i)));
+        vendidos += p.itens.filter((i) => setorDe(i) === setor).reduce((s, i) => s + i.pessoas, 0);
         if (set.size === 1 && set.has(setor)) entraram += p.entraram;
       }
-      return { setor, vendidos, entraram };
+      const cor = corSetor(setor, c?.produtos.find((pr) => pr.setor === setor)?.setorCor);
+      return { setor, vendidos, entraram, cor: cor.cor, corTexto: cor.texto };
     }),
-    entraramMistos: pagos.filter((p) => new Set(p.itens.map((i) => setorDe(i.produto))).size > 1).reduce((s, p) => s + p.entraram, 0),
+    entraramMistos: pagos.filter((p) => new Set(p.itens.map((i) => setorDe(i))).size > 1).reduce((s, p) => s + p.entraram, 0),
     faltam: pagos.filter((p) => p.entraram < p.pessoas),
   };
 }
@@ -127,7 +132,7 @@ export async function sincronizarFinanceiro(tkId: number) {
   if (!finId) return;
   const [fin] = await rodar(sql`select status from fin_eventos where id = ${finId}`);
   if (!fin || fin.status === 'fechado') return;
-  const c = config(tk.slug);
+  const c = await config(tk.slug);
   const r = resumir(c, tk, await pedidosDo(tk.id));
   const data = c?.data ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Manaus' }).format(new Date());
   const linhas: { chave: string; tipo: string; descricao: string; categoria: string; valor: number; quitado: boolean }[] = [];
@@ -153,10 +158,10 @@ export async function painelIngressos(finEventoId: number) {
   // liga sozinho o que ainda não tem edição (série + mesma data)
   for (const tk of await lerTk(sql`where fin_evento_id is null`)) await vincular(tk);
   const ligados = await lerTk(sql`where fin_evento_id = ${finEventoId}`);
-  const soltos = (await lerTk(sql`where fin_evento_id is null`)).map((t) => ({ ...t, config: config(t.slug) }));
+  const soltos = await Promise.all((await lerTk(sql`where fin_evento_id is null`)).map(async (t) => ({ ...t, config: await config(t.slug) })));
   const vendas = [];
   for (const tk of ligados) {
-    const c = config(tk.slug);
+    const c = await config(tk.slug);
     const todos = await pedidosDo(tk.id);
     const [conf] = await rodar(sql`select coalesce(sum(pessoas), 0) as soma from tk_pedidos where evento_id = ${tk.id} and status in (${sql.join(OCUPA.map((s) => sql`${s}`), sql`, `)})`);
     // entradas por meia hora (horário de Manaus), sem os pedidos de teste

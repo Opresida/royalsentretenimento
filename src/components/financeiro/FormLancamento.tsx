@@ -2,7 +2,7 @@
 // Lançamento de custo ou receita. Pensado para o celular no meio do evento: valor grande, categoria em um toque,
 // comprovante opcional (câmera ou arquivo). Foto é reduzida no próprio aparelho antes de subir (máx. 1600 px, JPEG).
 import { useActionState, useRef, useState } from 'react';
-import { salvarLancamento, type Estado } from '@/app/financeiro/acoes';
+import { salvarLancamento, type Estado } from '@/app/painel/_financeiro/acoes';
 import { lerNumero, qtdTxt, reais, totalUnidade, unitTxt } from '@/lib/financeiro/dinheiro';
 import { Arquivo, Camera, Clipe } from './icones';
 
@@ -122,7 +122,7 @@ export function FormLancamento({ eventoId, eventoNome, categorias, inicial, soci
         <b>Anexar comprovante</b>
         <small>opcional · foto, PDF ou print (até 4 MB)</small>
         {inicial.comprovante && !arquivo ? (
-          <span className="fin-anexo__arquivo">Já tem: <a href={`/financeiro/comprovante/${inicial.comprovante.id}`} target="_blank" rel="noreferrer">{inicial.comprovante.nome}</a></span>
+          <span className="fin-anexo__arquivo">Já tem: <a href={`/painel/financeiro/comprovante/${inicial.comprovante.id}`} target="_blank" rel="noreferrer">{inicial.comprovante.nome}</a></span>
         ) : null}
         {arquivo ? <span className="fin-anexo__arquivo">{arquivo}</span> : null}
         <input ref={campoArq} type="file" name="comprovante" accept="image/*,application/pdf" hidden onChange={escolher} id="arq" />
