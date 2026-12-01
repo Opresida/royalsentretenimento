@@ -92,6 +92,17 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - Regras confirmadas no E2E (01/12): lote que fechou por quantidade não reabre; cartão só a partir de R$ 5,00 (Asaas); na portaria, ingresso só vale no dia do evento (e na madrugada seguinte).
 - Nada inventado: nenhum evento, preço ou comissão real foi cadastrado; os valores de comissão ficam vazios até o admin preencher.
 
+## Programa de promoters · ROYALS CLUB · sistema, fase 2 (01/12/2026)
+- Escopo pedido: login do promoter (o mesmo login abre o painel de influencer ou de recrutador), painéis das telas 04–06 do storyboard, link de convite do recrutador, lista FREE +2 com aprovação e e-mail com QR, aviso de reembolso. Fora: aba Promoters do Financeiro, fechamento/pagamento de comissões, bônus/mural e a página pública /promoters.
+- Regras aplicadas (CONCEITO FECHADO, 6423): comissão só sobre pedido PAGO; reserva de 50% conta cheia quando paga; reembolsado, cancelado e contestado (chargeback) saem da conta; ranking e posição da equipe pelo VALOR vendido (R$); o extra do recrutador é por cima; o recrutador também traz influencers pelo próprio link (entram direto na equipe, ativos) e o admin vê a origem e pode pausar/desligar; o setor dos convidados free é do EVENTO.
+- Decisões técnicas que o Humberto deve saber:
+  - A comissão é calculada com os valores ATUAIS do cadastro do produto. Mudar a comissão no meio da venda muda o "a receber" de todo o evento (o fechamento com valores congelados é da fase 3).
+  - Contestação no cartão (chargeback) tira a venda da comissão e avisa o promoter, como o reembolso.
+  - O convidado free NÃO ocupa a lotação de venda (não tira ingresso do checkout). Na portaria ele conta no placar de quem é esperado. Se a Royals quiser que o convidado ocupe lugar do setor, é uma mudança pequena.
+  - Limite de convidados por promoter é por evento (padrão 2; 0 fecha a lista). Horário limite da lista ainda não existe (ficou com eles).
+  - "Esqueci a senha" depende do e-mail do cadastro e do SMTP ligado (`TICKETS_EMAIL=1`). Sem e-mail no cadastro, a pessoa pede um novo convite à Royals.
+  - O promoter vê a posição da equipe entre as equipes, sem os números das outras; o influencer vê a posição dele na equipe e quanto falta (R$) para quem está logo acima.
+
 ## Financeiro Royals (25–26/11/2026)
 - Pedido: financeiro digital da Royals (caixa da produtora) e de cada evento, com sócios investidores diferentes por evento; convite do sócio por link com OG do evento; acompanhamento em tempo real; comprovante opcional em cada lançamento; responsivo de verdade no celular e no computador.
 - Decisões do Humberto (26/11): divisão do lucro pela **% combinada** com cada sócio; **só a Royals lança**; **ele escolhe quais comprovantes** o sócio vê; a Royals cobra **taxa de produção, mas opcional** por evento; rota **/financeiro** já com admin.

@@ -17,7 +17,7 @@ pnpm instagram      # = node scripts/instagram-sync.mjs  (só baixa e sobe o que
 Lê @royalsentretenimento pela API oficial da Meta (token em `~/.claude/secrets/meta.env`, fora do repo), converte a mídia (webp 600/1600, vídeo 720p) e sobe para o bucket público R2 `royals-acervo` (`https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev`). Depois: commit do `src/data/instagram.json` e push.
 
 ## Rotas
-- `/painel` (uso interno, login do admin): Visão geral, Financeiro (`/painel/financeiro`; o `/financeiro` antigo redireciona), Eventos (`/painel/eventos`: setores, produtos, lotes e comissão), Promoters (`/painel/promoters/gestao`), Bônus (em breve) e Portaria. `/socio/<link>`: sócio do evento, só leitura. Ver ARCHITECTURE › Financeiro Royals e › Programa de promoters.
+- `/painel` (uso interno, login do admin): Visão geral, Financeiro (`/painel/financeiro`; o `/financeiro` antigo redireciona), Eventos (`/painel/eventos`: setores, produtos, lotes e comissão), Promoters (`/painel/promoters/gestao`, com a fila da lista free +2), Bônus (em breve) e Portaria. **Área do promoter** (fase 2, login próprio, separado do admin): `/painel/promoters` (influencer e recrutador: link, comissão, vendas, ranking, equipe, convidados), `/painel/promoters/entrar`, `/esqueci`, `/redefinir/<token>`, `/cadastro/<token>` (link de convite do recrutador). `/socio/<link>`: sócio do evento, só leitura. Ver ARCHITECTURE › Financeiro Royals e › Programa de promoters.
 | Rota | O quê |
 |---|---|
 | `/` | Home no wireframe do brandbook (hero do próximo evento — sem evento à venda, o casting LUCCO + BERTOLOSSI em loop —, agenda, indicadores, manifesto, acervo, vídeos, promoters, Instagram, contato) |
@@ -34,5 +34,5 @@ Lê @royalsentretenimento pela API oficial da Meta (token em `~/.claude/secrets/
 
 ## Estado
 Royals Tickets no ar desde 29/11/2026 (Varandinha 06/12, Asaas de produção). Teste de lotação: `DATABASE_URL=<banco de teste> pnpm exec tsx scripts/teste-estoque.ts` (sem `DATABASE_URL`, roda no PGlite local com o dev DERRUBADO; inclui setor e lote).
-Programa de promoters, fase 1 (01/12/2026): branch `promoters-fase1`, AINDA NÃO PUBLICADA (precisa da migration 0006/0007 em produção, com o ok do Humberto).
+Programa de promoters: fase 1 no ar (main, e575ca6). Fase 2 (01/12/2026: área do promoter, lista free +2, aviso de reembolso) na branch `promoters-fase2`, AINDA NÃO PUBLICADA (precisa da migration 0008 em produção, com o ok do Humberto). Teste da porta: `pnpm exec tsx scripts/teste-portaria.ts` (dev derrubado; cenário F = convidado free).
 No ar desde 16/10/2026: **https://royalsentretenimento.vercel.app**. Código em GitHub `Opresida/royalsentretenimento` (branch `main`); projeto Vercel `opresidas-projects/royalsentretenimento`, conectado ao GitHub: todo push na `main` publica sozinho. Endereço oficial em `src/lib/site.ts` (`SITE_URL`, ou a variável `NEXT_PUBLIC_SITE_URL`).
