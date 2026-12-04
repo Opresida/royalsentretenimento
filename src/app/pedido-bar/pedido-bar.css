@@ -1,0 +1,55 @@
+/* Pedido do bar consignado: página pública de assinatura (.pb) e o documento no papel timbrado (.cdoc, de contratos.css).
+   Na tela o papel se ajusta à largura (celular); na impressão volta ao A4 do molde dos contratos. */
+.pb { padding-bottom: 40px; }
+.pb-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-subtle); }
+.pb-topo img { height: 26px; }
+.pb-grade { display: grid; gap: 20px; padding: 20px 16px; max-width: 1240px; margin: 0 auto; }
+.pb-lado { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.pb .pb-titulo { font-size: clamp(26px, 7vw, 34px); overflow-wrap: break-word; }
+.pb-passos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; color: var(--text-muted); }
+.pb-passos li { border-left: 2px solid var(--border-strong); padding: 6px 10px; background: var(--surface-card); }
+.pb-passos li.ok { border-left-color: var(--verde); color: var(--text-secondary); }
+.pb-passos b { color: var(--text-primary); margin-right: 6px; text-transform: uppercase; letter-spacing: .1em; font-size: 12px; }
+.pb-painel { background: var(--surface-card); border-top: 2px solid var(--royal-gold); padding: 18px 16px; display: grid; gap: 12px; }
+.pb-painel .fin-sub { margin-top: 0; }
+.pb-form { display: grid; gap: 14px; }
+.pb .pb-codigo { font-size: 26px !important; letter-spacing: .4em; text-align: center; font-weight: 800; }
+.pb-imprimir .botao { width: 100%; }
+.pb-papel { min-width: 0; overflow: hidden; border: 1px solid var(--border-subtle); }
+@media (min-width: 1100px) {
+  .pb-grade { grid-template-columns: 340px minmax(0, 1fr); padding: 32px 32px; align-items: start; }
+  .pb-topo { padding: 18px 32px; }
+}
+
+/* documento na tela: largura do bloco (no celular o A4 não cabe) */
+.pb-papel .cdoc, .bar-doc .cdoc { width: 100%; min-height: 0; }
+@media (max-width: 760px) {
+  .pb-papel .cdoc-folha > thead td, .pb-papel .cdoc-folha > tfoot td, .pb-papel .cdoc-folha > tbody td,
+  .bar-doc .cdoc-folha > thead td, .bar-doc .cdoc-folha > tfoot td, .bar-doc .cdoc-folha > tbody td { padding-left: 16px; padding-right: 16px; }
+  .pb-papel .cdoc-ficha th, .bar-doc .cdoc-ficha th { width: 30%; }
+  .pb-papel .cdoc-assinaturas, .bar-doc .cdoc-assinaturas { grid-template-columns: 1fr; }
+  .pb-papel .cdoc-topo__royals, .bar-doc .cdoc-topo__royals { height: 10mm; }
+}
+.cdoc .pb-itens { width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9.4pt; font-variant-numeric: tabular-nums; }
+.cdoc .pb-itens th { font-size: 7.6pt; letter-spacing: .12em; text-transform: uppercase; text-align: right; color: #6B5A1A; border-bottom: 1px solid #1d1b17; padding: 1.4mm 1.5mm; }
+.cdoc .pb-itens td { text-align: right; vertical-align: top; padding: 1.4mm 1.5mm; border-bottom: 1px solid #e6dfcc; white-space: nowrap; }
+.cdoc .pb-itens th:first-child, .cdoc .pb-itens td:first-child { text-align: left; white-space: normal; }
+.cdoc .pb-itens tfoot td { font-weight: 800; border-bottom: 0; border-top: 1px solid #1d1b17; }
+.cdoc code { font-family: ui-monospace, Consolas, monospace; font-size: 7.6pt; word-break: break-all; }
+.cdoc .pb-cert { font-size: 8.4pt; }
+.cdoc .pb-cert th { width: 42mm; }
+.pb-certificado { margin-top: 8mm; break-inside: avoid; }
+.pb-selo { display: inline-block; margin-right: 2mm; font-size: 7.4pt; letter-spacing: .2em; text-transform: uppercase; background: #1d1b17; color: #F4F1E9; padding: .8mm 2mm; }
+.pb-cancelado { background: #F6D7D2; color: #7a1d12; padding: 2mm 3mm; font-weight: 700; text-align: center !important; }
+
+@media print {
+  .pb-nao-imprime, .fin-nao-imprime { display: none !important; }
+  .fin.pb, .bar-doc-pagina { background: #fff !important; min-height: 0; padding: 0 !important; }
+  .pb-grade { display: block; padding: 0; max-width: none; }
+  .pb-papel, .bar-doc { border: 0; overflow: visible; }
+  .pb-papel .cdoc, .bar-doc .cdoc { width: auto; }
+  body:has(.bar-doc-pagina) .fin-lateral, body:has(.bar-doc-pagina) .fin-baixo, body:has(.bar-doc-pagina) .fin-topo-cel { display: none !important; }
+  body:has(.bar-doc-pagina) .fin-casca { padding: 0 !important; }
+  body:has(.bar-doc-pagina) .fin-miolo { padding: 0 !important; max-width: none; }
+  body:has(.bar-doc-pagina) .fin { background: #fff !important; }
+}

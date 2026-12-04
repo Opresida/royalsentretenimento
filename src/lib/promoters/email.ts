@@ -19,7 +19,7 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export const baseSite = () => process.env.NEXT_PUBLIC_SITE_URL?.trim() || (process.env.NODE_ENV === 'production' ? SITE_URL : 'http://localhost:3500');
 
 /** caixa de saída local (só fora de produção, com o envio desligado): grava o HTML para conferência */
-async function salvarLocal(nome: string, html: string) {
+export async function salvarLocal(nome: string, html: string) {
   if (process.env.NODE_ENV === 'production') return null;
   const path = await import('node:path');
   const fs = await import('node:fs/promises');
@@ -30,7 +30,7 @@ async function salvarLocal(nome: string, html: string) {
   return arq;
 }
 
-const moldura = (rotulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#050505;font-family:Arial,Helvetica,sans-serif">
+export const moldura = (rotulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#050505;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#050505"><tr><td align="center" style="padding:28px 14px">
 <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#0E0D0B;border-top:2px solid #BB9E38">
 <tr><td style="padding:28px 28px 8px;color:#BB9E38;font-size:12px;letter-spacing:4px;font-weight:bold">${rotulo}</td></tr>

@@ -146,6 +146,7 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
     if (anterior.origem === 'fechamento') return { erro: 'Este lançamento foi criado pelo fechamento de um evento.' };
     if (anterior.origem === 'royals_tickets') return { erro: 'Este lançamento é automático (vendas da Royals Tickets) e se atualiza sozinho.' };
     if (anterior.origem === 'promoters') return { erro: 'Este custo vem do fechamento das comissões de promoters. Para mudar, reabra as comissões na aba Promoters.' };
+    if (anterior.origem === 'bar_consignado') return { erro: 'Este lançamento vem do fechamento do bar consignado. Para mudar, reabra o bar na aba Bar.' };
     if (anterior.origem === 'bonus') return { erro: 'Este custo vem do bônus dos promoters (prêmio entregue). Para mudar, desfaça a entrega em Bônus.' };
     if (anterior.eventoId && !(await eventoAberto(anterior.eventoId))) return { erro: 'Este evento está fechado. Reabra para editar.' };
   }
@@ -187,6 +188,7 @@ export async function excluirLancamento(f: FormData) {
   if (l.origem === 'royals_tickets') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=ingressos`);
   if (l.origem === 'promoters') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=promoters#fechamento`);
   if (l.origem === 'bonus') redirect('/painel/bonus?aba=historico');
+  if (l.origem === 'bar_consignado') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=bar#fechamento-bar`);
   await db.delete(finLancamentos).where(eq(finLancamentos.id, id));
   await apagarComprovanteSeSolto(l.comprovanteId);
   await registrar(admin, l.eventoId, 'lancamento_excluido', { id, descricao: l.descricao, valor: reais(l.valor), tipo: l.tipo });

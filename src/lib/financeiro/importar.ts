@@ -24,12 +24,12 @@ export function textoDoCsv(buf: Buffer): string {
   return utf.includes('�') ? buf.toString('latin1') : utf;
 }
 
-function separador(linha: string) {
+export function separador(linha: string) {
   const c = (ch: string) => linha.split(ch).length - 1;
   return [';', ',', '\t'].sort((a, b) => c(b) - c(a))[0];
 }
 
-function quebrar(linha: string, sep: string): string[] {
+export function quebrar(linha: string, sep: string): string[] {
   const out: string[] = [];
   let cur = '', aspas = false;
   for (let i = 0; i < linha.length; i++) {
@@ -119,7 +119,7 @@ function instrucoes(evento: { nome: string; data: string | null }) {
 export class ErroImportar extends Error {}
 
 // Chama o Gemini com resposta em JSON; tenta o próximo modelo quando um está sobrecarregado ou fora do ar.
-async function pedirJson(chave: string, sistema: string, partes: object[], esquema: object): Promise<{ dados: Record<string, unknown>; modelo: string }> {
+export async function pedirJson(chave: string, sistema: string, partes: object[], esquema: object): Promise<{ dados: Record<string, unknown>; modelo: string }> {
   const corpo = JSON.stringify({
     system_instruction: { parts: [{ text: sistema }] },
     contents: [{ role: 'user', parts: partes }],

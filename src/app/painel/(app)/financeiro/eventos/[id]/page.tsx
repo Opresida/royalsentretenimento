@@ -17,15 +17,19 @@ import { painelIngressos, sincronizarFinanceiro } from '@/lib/tickets/financeiro
 import { expirarVencidos } from '@/lib/tickets/pedidos';
 import { AbaPromoters } from '@/components/financeiro/AbaPromoters';
 import { painelPromoters } from '@/lib/promoters/fechamento';
+import { AbaBar } from '@/components/financeiro/bar/AbaBar';
+import { signatarioRoyals } from '@/lib/financeiro/bar';
+import { barManual, lerBar } from '@/lib/financeiro/bar-dados';
 
-type Aba = 'resumo' | 'custos' | 'receitas' | 'ingressos' | 'promoters' | 'socios' | 'fechamento';
-const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['ingressos', 'Ingressos'], ['promoters', 'Promoters'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
+type Aba = 'resumo' | 'custos' | 'receitas' | 'bar' | 'ingressos' | 'promoters' | 'socios' | 'fechamento';
+const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['bar', 'Bar'], ['ingressos', 'Ingressos'], ['promoters', 'Promoters'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
 
 const ACOES: Record<string, string> = {
   evento_criado: 'criou o evento', evento_editado: 'editou o evento', lancamento_criado: 'lançou', lancamento_editado: 'alterou',
   lancamento_excluido: 'excluiu', socio_criado: 'adicionou o sócio', socio_editado: 'alterou o sócio', socio_excluido: 'removeu o sócio',
   link_revogar: 'revogou o link de', link_novo: 'gerou link novo para', link_reativar: 'reativou o link de', evento_fechado: 'fechou o evento',
   evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', comissoes_fechadas: 'fechou as comissões:', comissoes_reabertas: 'reabriu as comissões:', comissao_paga: 'marcou paga a', comissao_paga_desfeita: 'desfez o pagamento da', alerta_comissao_resolvido: 'resolveu o alerta:', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
+  bar_fornecedor: 'salvou o fornecedor do bar:', bar_itens: 'salvou', bar_precos: 'salvou os', bar_importado: 'importou', bar_pedido_emitido: 'gerou o', bar_pedido_cancelado: 'cancelou o', bar_entrega: 'registrou a', bar_devolucao: 'registrou a', bar_fechado: 'fechou o bar:', bar_reaberto: 'reabriu o', bar_pago: 'marcou o', bar_pago_desfeito: 'desfez o',
 };
 
 function detalheTxt(d: unknown): string {
@@ -43,7 +47,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: d?.ev.nome ?? 'Evento' };
 }
 
-export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string; r?: string; ok?: string }> }) {
+export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string; r?: string; ok?: string; itensImportados?: string; salvos?: string; emitido?: string; cancelado?: string; entrega?: string; devolucao?: string; fechado?: string; reaberto?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const { id } = await params;
   const sp = await searchParams;
@@ -56,6 +60,9 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
   // aba Promoters (fase 3): resultado por recrutador, fechamento e pagamento das comissões (antes de ler o evento: o
   // custo das comissões pode ter acabado de entrar)
   const promo = sp.aba === 'promoters' ? await painelPromoters(Number(id)) : null;
+  // aba Bar (bar consignado, 03/12/2026) e o aviso do Fechamento quando o bar ainda não fechou
+  const dBar = sp.aba === 'bar' || sp.aba === 'fechamento' ? await lerBar(Number(id)) : null;
+  const manualBar = sp.aba === 'bar' ? await barManual(Number(id)) : { n: 0, valor: 0 };
   const d = await lerEvento(Number(id));
   if (!d) notFound();
   const { ev, lancs, socios, historico, conta: c } = d;
@@ -151,6 +158,8 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
         </section>
       ) : null}
 
+      {aba === 'bar' ? <AbaBar eventoId={ev.id} eventoFechado={fechado} d={dBar} manual={manualBar} signatario={signatarioRoyals()} sp={sp} /> : null}
+
       {aba === 'ingressos' && painel ? <AbaIngressos painel={painel} finId={ev.id} finData={ev.data} fechado={fechado} /> : null}
       {sp.erro === 'comissoes' ? <p className="fin-aviso fin-aviso--erro" style={{ marginBottom: 16 }}>As comissões de promoters deste evento estão fechadas (o custo está nesta edição). Reabra na aba Promoters antes de desligar as vendas.</p> : null}
 
@@ -225,6 +234,7 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
 
       {aba === 'fechamento' ? (
         <>
+          {dBar?.bar.emitidoEm && !dBar.bar.fechadoEm && !fechado ? <p className="fin-aviso fin-aviso--ambar" style={{ marginBottom: 16 }}>O bar consignado ainda não foi fechado: a receita e o custo do bar não entraram nesta conta. <Link className="ouro" href={`/painel/financeiro/eventos/${ev.id}?aba=bar#fechamento-bar`}>Ir para o Bar</Link></p> : null}
           {sp.erro === 'cotas' ? <p className="fin-aviso fin-aviso--erro" style={{ marginBottom: 16 }}>As cotas dos sócios somam {pct(c.somaCotasBp)}. Ajuste para 100% antes de fechar.</p> : null}
           <div className="fin-duas fin-duas--meio">
             <div>

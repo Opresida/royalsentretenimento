@@ -139,6 +139,108 @@ export const finHistorico = pgTable('fin_historico', {
   em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('fin_hist_evento').on(t.eventoId)]);
 
+// ——— Bar consignado por evento (pedido do Humberto, 03/12/2026; storyboard aprovado) ———
+// Um bar por evento: itens (custo da tabela do fornecedor + o nosso preço), o PEDIDO timbrado emitido pela Royals
+// (conteúdo congelado com SHA-256, assinado pela Royals e confirmado pelo fornecedor, os dois com código por e-mail),
+// a conferência da entrega, a devolução com as perdas/quebras/cortesias em linha própria e o fechamento do bar.
+// Fechar o bar lança no evento as linhas automáticas (fin_lancamentos.origem 'bar_consignado', chave 'bar:<id>:…').
+export const finBar = pgTable('fin_bar', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => finEventos.id, { onDelete: 'cascade' }),
+  fornecedorNome: text('fornecedor_nome'), // razão social / nome
+  fornecedorDoc: text('fornecedor_doc'), // CNPJ ou CPF (opcional)
+  fornecedorContato: text('fornecedor_contato'), // pessoa e telefone/WhatsApp
+  fornecedorEmail: text('fornecedor_email'),
+  entregaPrevista: text('entrega_prevista'), // texto livre: "06.12, até 14h"
+  observacoes: text('observacoes'), // vai no pedido
+  // pedido emitido (versão atual). versao 0 = nunca emitido. Cancelar volta o emitidoEm para null (as assinaturas ficam canceladas).
+  versao: integer('versao').notNull().default(0),
+  numero: text('numero'),
+  emitidoEm: timestamp('emitido_em', { withTimezone: true }),
+  emitidoPor: integer('emitido_por'),
+  conteudo: text('conteudo'), // JSON congelado do documento
+  sha256: text('sha256'),
+  // conferência da entrega
+  entregaEm: timestamp('entrega_em', { withTimezone: true }),
+  entregaPorNome: text('entrega_por_nome'), // sócio da Royals que conferiu
+  entregaRegistradoPor: integer('entrega_registrado_por'), // admin logado que salvou
+  entregaComprovanteId: integer('entrega_comprovante_id').references(() => finComprovantes.id, { onDelete: 'set null' }),
+  // devolução
+  devolucaoEm: timestamp('devolucao_em', { withTimezone: true }),
+  devolucaoPorNome: text('devolucao_por_nome'),
+  devolucaoRegistradoPor: integer('devolucao_registrado_por'),
+  // fechamento do bar
+  fechadoEm: timestamp('fechado_em', { withTimezone: true }),
+  fechadoPor: integer('fechado_por'),
+  pagoFornecedorEm: timestamp('pago_fornecedor_em', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('fin_bar_evento').on(t.eventoId)]);
+
+// item do bar: quantidades em unidades inteiras; custo e preço em reais (até 4 casas), como o lançamento por unidade.
+// qtdEntregue / qtdDevolvida null = ainda não contado.
+export const finBarItens = pgTable('fin_bar_itens', {
+  id: serial('id').primaryKey(),
+  barId: integer('bar_id').notNull().references(() => finBar.id, { onDelete: 'cascade' }),
+  ordem: integer('ordem').notNull().default(0),
+  produto: text('produto').notNull(),
+  qtdPedida: integer('qtd_pedida').notNull().default(0),
+  custoUnit: numeric('custo_unit', { precision: 16, scale: 4 }).notNull(),
+  precoVenda: numeric('preco_venda', { precision: 16, scale: 4 }),
+  qtdEntregue: integer('qtd_entregue'),
+  qtdDevolvida: integer('qtd_devolvida'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('fin_bar_itens_bar').on(t.barId)]);
+
+// perda / quebra / cortesia: LINHA SEPARADA por item, com motivo. É custo (paga ao fornecedor), nunca receita.
+export const finBarPerdas = pgTable('fin_bar_perdas', {
+  id: serial('id').primaryKey(),
+  barId: integer('bar_id').notNull().references(() => finBar.id, { onDelete: 'cascade' }),
+  itemId: integer('item_id').notNull().references(() => finBarItens.id, { onDelete: 'cascade' }),
+  tipo: text('tipo').notNull(), // perda · quebra · cortesia
+  qtd: integer('qtd').notNull(),
+  motivo: text('motivo').notNull(),
+  porNome: text('por_nome'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('fin_bar_perdas_bar').on(t.barId)]);
+
+// assinatura eletrônica do pedido: uma linha por parte (royals · fornecedor) e por versão. Link próprio (token),
+// código de 6 dígitos por e-mail (só o HMAC fica no banco), prova (IP, aparelho, data/hora, SHA-256).
+export const finBarAssinaturas = pgTable('fin_bar_assinaturas', {
+  id: serial('id').primaryKey(),
+  barId: integer('bar_id').notNull().references(() => finBar.id, { onDelete: 'cascade' }),
+  versao: integer('versao').notNull(),
+  papel: text('papel').notNull(), // royals · fornecedor
+  nome: text('nome').notNull(),
+  email: text('email').notNull(),
+  token: text('token').notNull(),
+  codigoHash: text('codigo_hash'),
+  codigoExpira: timestamp('codigo_expira', { withTimezone: true }),
+  tentativas: integer('tentativas').notNull().default(0),
+  conviteEnviadoEm: timestamp('convite_enviado_em', { withTimezone: true }),
+  visualizadoEm: timestamp('visualizado_em', { withTimezone: true }),
+  assinadoEm: timestamp('assinado_em', { withTimezone: true }),
+  assinadoNome: text('assinado_nome'),
+  ip: text('ip'),
+  aparelho: text('aparelho'),
+  assinaturaSha256: text('assinatura_sha256'),
+  canceladaEm: timestamp('cancelada_em', { withTimezone: true }),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('fin_bar_assinaturas_token').on(t.token), index('fin_bar_assinaturas_bar').on(t.barId)]);
+
+// trilha do bar (emissão, links, código pedido/errado, assinatura, entrega, devolução, fechamento), com IP/aparelho nas ações públicas
+export const finBarRegistros = pgTable('fin_bar_registros', {
+  id: serial('id').primaryKey(),
+  barId: integer('bar_id').notNull().references(() => finBar.id, { onDelete: 'cascade' }),
+  assinaturaId: integer('assinatura_id'),
+  tipo: text('tipo').notNull(),
+  quem: text('quem'),
+  ip: text('ip'),
+  aparelho: text('aparelho'),
+  dados: jsonb('dados'),
+  em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('fin_bar_registros_bar').on(t.barId)]);
+
 // ——— Royals Tickets (venda de ingressos com o Asaas, pedido do Humberto em 28/11/2026) ———
 // Preços e produtos ficam no código (src/data/tickets.ts); o banco guarda o estoque e os pedidos.
 // Estoque: `ocupado` = pessoas em pedidos pendentes (reserva de 15 min) + pagos. Só muda por UPDATE condicional
@@ -514,3 +616,7 @@ export type FinLancamento = typeof finLancamentos.$inferSelect;
 export type FinSerie = typeof finSeries.$inferSelect;
 export type FinSerieSocio = typeof finSerieSocios.$inferSelect;
 export type FinSerieCusto = typeof finSerieCustos.$inferSelect;
+export type FinBar = typeof finBar.$inferSelect;
+export type FinBarItem = typeof finBarItens.$inferSelect;
+export type FinBarPerda = typeof finBarPerdas.$inferSelect;
+export type FinBarAssinatura = typeof finBarAssinaturas.$inferSelect;

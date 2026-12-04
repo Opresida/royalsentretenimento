@@ -1,6 +1,9 @@
 # TODO
 
 ## Pendente
+- [ ] 03/12/2026 · **Bar consignado por evento** pronto em commit LOCAL (não publicado): publicar com o ok do Humberto (push na `main` roda a migration 0011 no Neon de produção). Testado no banco de PREVIEW (`royals_preview`), onde também foram aplicadas as migrations 0006–0010 que faltavam. Conferir no ar com um evento de teste e apagar depois.
+- [ ] Bar consignado: confirmar que a caixa contato@royalsentretenimento.com recebe os códigos do Ricardo (o SMTP sai da caixa da Umbler com `TICKETS_EMAIL=1`); com o envio desligado o código não sai em produção.
+- [ ] Bar consignado: importar XLSX direto (hoje pede salvar como CSV); conferir com o Humberto se o pedido precisa de prazo de pagamento ao fornecedor (não inventado: o documento só traz as regras da consignação).
 - [x] 26/11/2026 · **Financeiro Royals NO AR** (STARK): banco `royals` no projeto Neon da BrandSquad (credenciais em `~/.claude/secrets/royals-financeiro.env`), `DATABASE_URL` + `FIN_SESSAO_SEGREDO` na Vercel (produção), testado no ar e zerado; convite de primeiro acesso do admin `humberto` enviado.
 - [ ] Financeiro: domínio próprio (os links dos sócios usam o host atual; trocar de domínio = reenviar links). Comprovantes ficam no banco (base64): se crescer muito, mudar para R2 privado.
 - [x] Publicado em 16/10/2026 com o ok do Humberto: GitHub `Opresida/royalsentretenimento` (branch `main`) + Vercel `opresidas-projects/royalsentretenimento` → https://royalsentretenimento.vercel.app (push na `main` publica sozinho). OG novo (remotion-studio `Royals-OG`)

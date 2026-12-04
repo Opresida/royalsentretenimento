@@ -31,7 +31,9 @@ const dataCurta = (iso: string) => (iso ? new Date(`${iso}T12:00:00`).toLocaleDa
 const valor = (n: number | null) => (n != null && n > 0 ? `${brl(n)} (${reaisPorExtenso(n)})` : '');
 const QUEM_TXT: Record<Quem, string> = { contratante: 'por conta do CONTRATANTE', royals: 'por conta da CONTRATADA', na: 'não se aplica' };
 
-export function Timbrado({ artista, empresa, booking, site, children }: { artista: ArtistaContrato | null; empresa: Empresa; booking: string; site: string; children: React.ReactNode }) {
+// rotulo: texto no canto de cima à direita quando não há artista (o pedido do bar usa "Pedido de bebidas");
+// contato: troca a linha "Booking …" do rodapé (o pedido do bar mostra o e-mail da Royals).
+export function Timbrado({ artista, empresa, booking, site, children, rotulo = 'Casting Royals', contato }: { artista: ArtistaContrato | null; empresa: Empresa; booking: string; site: string; children: React.ReactNode; rotulo?: string; contato?: string }) {
   return (
     <div className="cdoc">
       {/* coroa em marca d'água: fixa no papel, repete em toda página impressa */}
@@ -40,7 +42,7 @@ export function Timbrado({ artista, empresa, booking, site, children }: { artist
         <thead><tr><td>
           <header className="cdoc-topo">
             <img className="cdoc-topo__royals" src="/marca/royals-gold-on-light.svg" alt="Royals Entretenimento" />
-            {artista ? <img className="cdoc-topo__artista" src={artista.logo} alt={artista.nome} /> : <span className="cdoc-topo__casting">Casting Royals</span>}
+            {artista ? <img className="cdoc-topo__artista" src={artista.logo} alt={artista.nome} /> : <span className="cdoc-topo__casting">{rotulo}</span>}
           </header>
           <div className="cdoc-faixa" aria-hidden="true" />
         </td></tr></thead>
@@ -49,7 +51,7 @@ export function Timbrado({ artista, empresa, booking, site, children }: { artist
             <img className="cdoc-pe__records" src="/marca/royals-records.png" alt="Royals Records" />
             <div className="cdoc-pe__txt">
               <span><b>{empresa.marca}</b> · CNPJ {empresa.cnpj} · {empresa.endereco}</span>
-              <span>Booking {booking} · {site.replace(/^https?:\/\//, '')}</span>
+              <span>{contato ?? `Booking ${booking}`} · {site.replace(/^https?:\/\//, '')}</span>
             </div>
           </footer>
         </td></tr></tfoot>

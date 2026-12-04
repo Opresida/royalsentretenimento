@@ -25,7 +25,7 @@ const RESERVADOS = new Set([
   'api', 'painel', 'financeiro', 'socio', 'portaria', 'eventos', 'relembre-momentos', 'melhores-momentos', 'promoters', 'promoter', 'obrigado',
   'sobre', 'contato', 'privacidade', 'termos', 'artistas', 'cadastro-artista', 'contratos', 'produtores', 'relatorio', 'logos',
   'mapeamento-casa', 'marca', 'parceiros', 'pessoas', 'robo', 'checkout', 'pedido', 'admin', 'login', 'entrar', 'sitemap', 'robots', 'manifest',
-  'icon', 'apple-icon', 'opengraph-image', 'twitter-image', 'favicon', 'clube', 'bonus', '_next',
+  'icon', 'apple-icon', 'opengraph-image', 'twitter-image', 'favicon', 'clube', 'bonus', 'pedido-bar', '_next',
 ]);
 const slugValido = (s: string) => /^[a-z0-9]+(-[a-z0-9]+)*$/.test(s) && s.length >= 2 && s.length <= 40 && !RESERVADOS.has(s);
 const slugDe = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);

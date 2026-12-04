@@ -33,6 +33,7 @@ export default async function Lancar({ searchParams }: { searchParams: Promise<{
     if (l.origem === 'royals_tickets') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=ingressos`);
     if (l.origem === 'promoters') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=promoters#fechamento`);
     if (l.origem === 'bonus') redirect('/painel/bonus?aba=historico');
+    if (l.origem === 'bar_consignado') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=bar#fechamento-bar`);
     if (l.origem === 'fechamento') redirect(l.eventoId ? `/painel/financeiro/eventos/${l.eventoId}` : '/painel/financeiro');
     const ev = l.eventoId ? await lerEvento(l.eventoId) : null;
     if (ev?.ev.status === 'fechado') redirect(`/painel/financeiro/eventos/${ev.ev.id}?erro=fechado`);

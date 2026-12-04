@@ -78,6 +78,13 @@
       "when": 1796149594570,
       "tag": "0010_promoters_fase4_5",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796349958646,
+      "tag": "0011_bar_consignado",
+      "breakpoints": true
     }
   ]
 }
