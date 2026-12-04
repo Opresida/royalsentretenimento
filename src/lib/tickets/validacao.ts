@@ -50,3 +50,8 @@ export const STATUS_PEDIDO: Record<string, string> = {
   chargeback: 'Contestado (chargeback)',
   falhou: 'Não concluído',
 };
+
+/** situação na tela: cortesia lançada pela Royals (modalidade 'cortesia', ex.: aniversário Wildson 03/12/2026) aparece como
+ * "Cortesia"; 'cortesia' com modalidade 'convidado' continua sendo o convidado free dos promoters. */
+export const statusExibido = (p: { status: string; modalidade?: string }) =>
+  p.status === 'cortesia' && p.modalidade === 'cortesia' ? 'Cortesia' : STATUS_PEDIDO[p.status] ?? p.status;

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { alternarSaldoPorta, ligarVendas } from '@/app/painel/_financeiro/acoes-tickets';
 import { dataLonga, reais } from '@/lib/financeiro/dinheiro';
 import type { PainelIngressos } from '@/lib/tickets/financeiro';
-import { STATUS_PEDIDO } from '@/lib/tickets/validacao';
+import { STATUS_PEDIDO, statusExibido } from '@/lib/tickets/validacao';
 import { seloSetor } from '@/data/tickets';
 
 const cod = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
@@ -66,6 +66,7 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
                 <div className="fin-kpi"><span className="fin-rot">Preço cheio vendido</span><b>{reais(bruto)}</b><small>soma dos pedidos pagos</small></div>
                 <div className="fin-kpi"><span className="fin-rot">Pago online</span><b className="verde">{reais(online)}</b><small>líquido Asaas {reais(liquido)}</small></div>
                 <div className="fin-kpi"><span className="fin-rot">A receber na porta</span><b className="ambar">{reais(v.saldoPorta)}</b><small>{v.reservas50.length} {v.reservas50.length === 1 ? 'reserva' : 'reservas'} de 50%{v.saldoPortaRecebido ? ` · ${reais(v.saldoPortaRecebido)} já recebido` : ''}</small></div>
+                {v.cortesias.length ? <div className="fin-kpi"><span className="fin-rot">Cortesias</span><b>{v.cortesias.reduce((s, c) => s + c.pessoas, 0)} pessoas</b><small>{v.cortesias.map((c) => `${c.rotulo}: ${c.pessoas}${c.entraram ? ` (${c.entraram} já entraram)` : ''}`).join(' · ')} · fora da venda e da receita</small></div> : null}
               </div>
               <div className="fin-tk-lotacao" aria-label={`${v.ocupado} de ${v.capacidade} lugares`}><i style={{ width: `${pctPago}%` }} /><i className="fin-tk-lotacao__pend" style={{ width: `${pctPend}%` }} /></div>
               {v.conferencia !== v.ocupado ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 12 }}>Conferência da lotação: o contador marca {v.ocupado} e os pedidos somam {v.conferencia}. Avise o suporte.</p> : null}
@@ -137,7 +138,7 @@ export function AbaIngressos({ painel, finId, finData, fechado }: { painel: Pain
                             <td><b>{cod(p.codigo)}</b> {p.nome}</td>
                             <td data-r="Setor">{seloSetor(p.itens).map((s) => <b key={s.setor} className="fin-tk-setor" style={{ background: s.cor, color: s.corTexto, marginRight: 4 }}>{s.texto}</b>)}</td>
                             <td data-r="Itens">{p.itens.map((i) => `${i.qtd}× ${i.nome}`).join(', ')}</td>
-                            <td data-r="Situação"><span className={COR[p.status] ?? ''}>{STATUS_PEDIDO[p.status] ?? p.status}</span></td>
+                            <td data-r="Situação"><span className={COR[p.status] ?? ''}>{statusExibido(p)}</span></td>
                             <td data-r="Pago">{pagou ? reais(p.valorCobrado) : '—'}</td>
                             <td data-r="Na porta">
                               {p.valorNaPorta && pagou ? (

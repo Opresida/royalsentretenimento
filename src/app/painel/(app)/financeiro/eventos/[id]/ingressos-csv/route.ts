@@ -1,7 +1,7 @@
 // CSV dos pedidos da Royals Tickets ligados a esta edição (só admin; o proxy já barra quem não tem sessão).
 import { adminAtual } from '@/lib/financeiro/auth';
 import { painelIngressos, pedidosCsv } from '@/lib/tickets/financeiro';
-import { STATUS_PEDIDO } from '@/lib/tickets/validacao';
+import { statusExibido } from '@/lib/tickets/validacao';
 import { seloSetor } from '@/data/tickets';
 
 export const dynamic = 'force-dynamic';
@@ -19,8 +19,8 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
   for (const v of painel.vendas) {
     for (const p of await pedidosCsv(v.tk.id)) {
       const pagou = ['pago', 'chargeback'].includes(p.status);
-      linhas.push([p.codigo, p.nome, p.cpf, p.email, p.telefone, seloSetor(p.itens).map((s) => s.texto).join(' + '), p.itens.map((i) => `${i.qtd}x ${i.nome}`).join(' + '), p.pessoas, STATUS_PEDIDO[p.status] ?? p.status,
-        p.modalidade === 'reserva50' ? 'reserva 50%' : '100%', p.metodo === 'pix' ? 'Pix' : 'cartão', reais(p.total), pagou ? reais(p.valorCobrado) : '0,00', reais(p.valorLiquido),
+      linhas.push([p.codigo, p.nome, p.cpf, p.email, p.telefone, seloSetor(p.itens).map((s) => s.texto).join(' + '), p.itens.map((i) => `${i.qtd}x ${i.nome}`).join(' + '), p.pessoas, statusExibido(p),
+        p.modalidade === 'reserva50' ? 'reserva 50%' : p.modalidade === 'cortesia' ? 'cortesia' : '100%', p.metodo === 'pix' ? 'Pix' : p.metodo === 'cortesia' ? 'cortesia' : 'cartão', reais(p.total), pagou ? reais(p.valorCobrado) : '0,00', reais(p.valorLiquido),
         reais(p.valorNaPorta), p.saldoRecebido ? 'sim' : p.valorNaPorta ? 'não' : '', dataHora(p.criadoEm), dataHora(p.pagoEm), `${p.entraram}/${p.pessoas}`, dataHora(p.primeiraEntrada), dataHora(p.ultimaEntrada), p.pagamentoId ?? '', p.alerta ?? '', p.teste ? 'sim' : ''].map(cel).join(';'));
     }
   }

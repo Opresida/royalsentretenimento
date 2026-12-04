@@ -102,6 +102,13 @@ function resumir(c: EventoVenda | undefined, tk: TkLinha, todos: PedidoLinha[]) 
     saldoPortaRecebido: reservas50.reduce((s, p) => s + (p.saldoRecebido ? p.valorNaPorta : 0), 0),
     estornos: reais.filter((p) => ['reembolsado', 'chargeback'].includes(p.status) || p.alerta),
     testes: todos.filter((p) => p.teste).length,
+    // cortesias lançadas pela Royals (não são venda): pessoas por rótulo do item, ex. "Cortesia - Aniversário Wildson"
+    cortesias: Object.values(reais.filter((p) => p.status === 'cortesia').reduce<Record<string, { rotulo: string; pessoas: number; entraram: number }>>((m, p) => {
+      const rotulo = p.itens[0]?.nome ?? 'Cortesia';
+      const g = (m[rotulo] ??= { rotulo, pessoas: 0, entraram: 0 });
+      g.pessoas += p.pessoas; g.entraram += p.entraram;
+      return m;
+    }, {})),
     pedidos: reais,
     // portaria
     entraram: pagos.reduce((s, p) => s + p.entraram, 0),
