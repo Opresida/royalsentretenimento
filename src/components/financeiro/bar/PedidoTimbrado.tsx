@@ -54,7 +54,7 @@ export function PedidoTimbrado({ doc, sha256, royals, fornecedor, cancelado = fa
         <tfoot><tr><td>Total do pedido</td><td>{qtdTxt(doc.qtdTotal)}</td><td></td><td>{aCotar ? (doc.total > 0 ? `${reais(doc.total)} + itens a cotar` : 'a cotar') : reais(doc.total)}</td></tr></tfoot>
       </table>
 
-      {aCotar ? <p className="cdoc-nota"><b>Pedido para cotação:</b> o fornecedor informa o custo unitário dos itens "a cotar"; com os valores, a Royals reemite o pedido com o total.</p> : null}
+      {aCotar ? <p className="cdoc-nota"><b>Pedido para cotação:</b> o fornecedor informa o custo unitário dos itens &ldquo;a cotar&rdquo;; com os valores, a Royals reemite o pedido com o total.</p> : null}
       <h3 className="cdoc-clausula">Condições</h3>
       <ol className="cdoc-lista">{doc.condicoes.map((c, k) => <li key={k}>{c}</li>)}</ol>
       {doc.observacoes ? <p className="cdoc-pre"><b>Observações:</b> {doc.observacoes}</p> : null}
