@@ -21,6 +21,7 @@ const aparelhoCurto = (ua: string | null) => {
 
 export function PedidoTimbrado({ doc, sha256, royals, fornecedor, cancelado = false }: { doc: DocPedido; sha256: string | null; royals: ParteAssinatura | null; fornecedor: ParteAssinatura | null; cancelado?: boolean }) {
   const emitido = new Date(doc.emitidoEm);
+  const aCotar = doc.itens.some((i) => !(Number(i.custoUnit) > 0));
   const partes: [string, ParteAssinatura | null, string][] = [
     ['Pela Royals (emitente)', royals, `${doc.royals.marca} · CNPJ ${doc.royals.cnpj}`],
     ['Pelo fornecedor', fornecedor, `${doc.fornecedor.nome}${doc.fornecedor.doc ? ` · ${doc.fornecedor.doc}` : ''}`],
@@ -48,11 +49,12 @@ export function PedidoTimbrado({ doc, sha256, royals, fornecedor, cancelado = fa
       <table className="pb-itens">
         <thead><tr><th>Item</th><th>Qtd</th><th>Custo un.</th><th>Total</th></tr></thead>
         <tbody>
-          {doc.itens.map((i, k) => <tr key={k}><td>{i.produto}</td><td>{qtdTxt(i.qtd)}</td><td>{unitTxt(Number(i.custoUnit))}</td><td>{reais(i.total)}</td></tr>)}
+          {doc.itens.map((i, k) => <tr key={k}><td>{i.produto}</td><td>{qtdTxt(i.qtd)}</td><td>{Number(i.custoUnit) > 0 ? unitTxt(Number(i.custoUnit)) : 'a cotar'}</td><td>{Number(i.custoUnit) > 0 ? reais(i.total) : 'a cotar'}</td></tr>)}
         </tbody>
-        <tfoot><tr><td>Total do pedido</td><td>{qtdTxt(doc.qtdTotal)}</td><td></td><td>{reais(doc.total)}</td></tr></tfoot>
+        <tfoot><tr><td>Total do pedido</td><td>{qtdTxt(doc.qtdTotal)}</td><td></td><td>{aCotar ? (doc.total > 0 ? `${reais(doc.total)} + itens a cotar` : 'a cotar') : reais(doc.total)}</td></tr></tfoot>
       </table>
 
+      {aCotar ? <p className="cdoc-nota"><b>Pedido para cotação:</b> o fornecedor informa o custo unitário dos itens "a cotar"; com os valores, a Royals reemite o pedido com o total.</p> : null}
       <h3 className="cdoc-clausula">Condições</h3>
       <ol className="cdoc-lista">{doc.condicoes.map((c, k) => <li key={k}>{c}</li>)}</ol>
       {doc.observacoes ? <p className="cdoc-pre"><b>Observações:</b> {doc.observacoes}</p> : null}

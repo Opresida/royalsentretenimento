@@ -116,11 +116,12 @@ export async function salvarItens(_: EstadoBar, f: FormData): Promise<EstadoBar>
     const qtd = lerQtd(b.qtd);
     if (Number.isNaN(qtd)) return { erro: `Quantidade de "${produto}": número inteiro de unidades.` };
     const custo = lerUnit(b.custo);
-    if (custo == null || Number.isNaN(custo) || custo <= 0) return { erro: `Falta o custo unitário de "${produto}" (tabela do fornecedor).` };
+    // 04/12/2026 (Humberto): custo vazio = "a cotar" (pedido antes da tabela do fornecedor); só não aceita número inválido ou negativo
+    if (custo != null && (Number.isNaN(custo) || custo < 0)) return { erro: `Confira o custo unitário de "${produto}".` };
     const preco = lerUnit(b.preco);
     if (Number.isNaN(preco)) return { erro: `Confira o nosso preço de "${produto}".` };
     const id = atuais.some((a) => a.id === Number(b.id)) ? Number(b.id) : null;
-    limpos.push({ id, produto, qtdPedida: qtd, custoUnit: String(custo), precoVenda: preco == null ? null : String(preco), ordem: i });
+    limpos.push({ id, produto, qtdPedida: qtd, custoUnit: String(custo ?? 0), precoVenda: preco == null ? null : String(preco), ordem: i });
   }
   const manter = new Set(limpos.map((l) => l.id).filter((x): x is number => !!x));
   const sair = atuais.filter((a) => !manter.has(a.id)).map((a) => a.id);

@@ -155,7 +155,7 @@ export async function emitirPedido(eventoId: number, admin: { id: number; nome: 
   if (!bar.fornecedorEmail?.trim() || !emailValido(bar.fornecedorEmail.trim())) return { erro: 'Falta o e-mail do fornecedor: é para onde vai o código da confirmação.' };
   if (!signatario.nome.trim() || !emailValido(signatario.email.trim())) return { erro: 'Confira o nome e o e-mail de quem assina pela Royals.' };
   if (!itens.some((i) => i.qtdPedida > 0)) return { erro: 'Coloque a quantidade de pelo menos um item.' };
-  if (itens.some((i) => i.qtdPedida > 0 && !(Number(i.custoUnit) > 0))) return { erro: 'Todo item pedido precisa do custo unitário (tabela do fornecedor).' };
+  // 04/12/2026 (Humberto): o pedido pode sair SEM custo, para cotação; o item sem custo aparece como "a cotar" no documento.
   const versao = bar.versao + 1;
   const doc = montarDoc(bar, ev, itens, admin.nome, { nome: signatario.nome.trim(), email: signatario.email.trim().toLowerCase() }, versao);
   const conteudo = JSON.stringify(doc);
@@ -192,7 +192,7 @@ export async function convidar(a: Assinatura, doc: DocPedido): Promise<Resultado
 <tr><td style="padding:16px 28px 0;color:#C9C4B8;font-size:15px;line-height:1.55">Olá, ${esc(a.nome.split(' ')[0])}. ${royals
     ? `O pedido de bebidas em consignação para <b style="color:#F2EEE4">${esc(doc.fornecedor.nome)}</b> foi gerado no Financeiro da Royals e espera a sua assinatura.`
     : `A Royals Entretenimento emitiu e assinou o pedido de bebidas em consignação para <b style="color:#F2EEE4">${esc(doc.evento.nome)}</b>. Confira os itens e confirme o pedido.`}</td></tr>
-<tr><td style="padding:12px 28px 0;color:#C9C4B8;font-size:15px">${doc.qtdTotal.toLocaleString('pt-BR')} unidades · total do pedido ${reais(doc.total)}</td></tr>
+<tr><td style="padding:12px 28px 0;color:#C9C4B8;font-size:15px">${doc.qtdTotal.toLocaleString('pt-BR')} unidades · ${doc.itens.some((i) => !(Number(i.custoUnit) > 0)) ? 'valores a cotar com o fornecedor' : `total do pedido ${reais(doc.total)}`}</td></tr>
 <tr><td style="padding:22px 28px 0"><a href="${esc(link)}" style="display:inline-block;background:#BB9E38;color:#050505;text-decoration:none;font-weight:bold;padding:12px 20px;font-size:14px;letter-spacing:1px">${royals ? 'LER E ASSINAR' : 'CONFERIR E CONFIRMAR'}</a></td></tr>
 <tr><td style="padding:16px 28px 0;color:#7D7A72;font-size:13px;line-height:1.5">Na hora de assinar, mandamos um código de 6 dígitos para este e-mail.</td></tr>`;
   const msg = { assunto: `Pedido ${doc.numero} · ${royals ? 'assinar pela Royals' : 'confirmar o pedido'} · ${doc.evento.nome}`, html: moldura('ROYALS · PEDIDO DE BEBIDAS EM CONSIGNAÇÃO', corpo), texto: `Pedido ${doc.numero} · ${doc.evento.nome}\nTotal ${reais(doc.total)}\n${royals ? 'Ler e assinar' : 'Conferir e confirmar'}: ${link}\n` };
