@@ -6,10 +6,12 @@ import { corSetor } from '@/data/tickets';
 import { excluirProduto, excluirSetor } from '@/app/painel/_eventos/acoes';
 import { FormDuplicar, FormEventoVenda, FormPrograma, FormProduto, FormSetor } from '@/components/painel/FormulariosEventos';
 import { edicoesFinanceiro, eventosParaDuplicar, lerEventoPainel } from '@/lib/tickets/painel';
+import { linksDoEvento } from '@/lib/tickets/cortesias';
+import { LinksCortesia, NovoLinkCortesia } from '@/components/painel/CortesiasEvento';
 
 export const metadata = { title: 'Evento' };
 
-const ABAS = [['venda', 'Setores e produtos'], ['dados', 'Dados do evento'], ['programa', 'Programa de promoters']] as const;
+const ABAS = [['venda', 'Setores e produtos'], ['dados', 'Dados do evento'], ['programa', 'Programa de promoters'], ['cortesias', 'Cortesias dos sócios']] as const;
 const ERROS: Record<string, string> = {
   'setor-com-vendas': 'Este setor tem produto com pedidos: não pode ser apagado. Desligue a venda dos produtos dele.',
   'produto-com-vendas': 'Este produto já tem pedidos: não pode ser apagado. Desligue "À venda" no produto.',
@@ -26,7 +28,7 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
   if (!d) notFound();
   const { ev } = d;
   const aba = ABAS.some(([k]) => k === sp.aba) ? sp.aba! : 'venda';
-  const [edicoes, duplicaveis] = await Promise.all([edicoesFinanceiro(), eventosParaDuplicar(ev.id)]);
+  const [edicoes, duplicaveis, linksCortesia] = await Promise.all([edicoesFinanceiro(), eventosParaDuplicar(ev.id), aba === 'cortesias' ? linksDoEvento(ev.id) : Promise.resolve([])]);
   const setoresSimples = d.setores.map((s) => ({ id: s.id, nome: s.nome }));
   const setorConvidados = d.setores.find((s) => s.id === ev.setorConvidadosId);
 
@@ -56,6 +58,20 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
 
       {aba === 'dados' ? (
         <div className="fin-bloco"><FormEventoVenda ev={ev} edicoes={edicoes} temPedidos={d.pedidos > 0} /></div>
+      ) : null}
+
+      {aba === 'cortesias' ? (
+        <>
+          <div className="fin-bloco">
+            <div className="fin-bloco__cab"><h2 className="fin-h2">Links de cortesia dos sócios</h2>{setorConvidados ? <span className="pn-st pn-st--ouro">Setor das cortesias: {setorConvidados.nome}</span> : <span className="pn-st pn-st--desligado">defina o setor dos convidados</span>}</div>
+            <p className="fin-sub" style={{ marginBottom: 16 }}>Cada sócio compartilha o link dele. Quem abre preenche nome e e-mail e recebe na hora o convite nominal com QR, em nome dele, creditado ao sócio. Um e-mail = uma cortesia por evento. A cortesia não é venda: não ocupa a lotação e não entra na receita (aparece no quadro Cortesias do Financeiro). O link para de valer depois do dia do evento.</p>
+            <LinksCortesia eventoId={ev.id} links={linksCortesia} />
+          </div>
+          <div className="fin-bloco">
+            <div className="fin-bloco__cab"><h2 className="fin-h2">+ Link de cortesia</h2></div>
+            <NovoLinkCortesia eventoId={ev.id} />
+          </div>
+        </>
       ) : null}
 
       {aba === 'programa' ? (

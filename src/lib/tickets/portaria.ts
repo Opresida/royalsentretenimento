@@ -85,8 +85,9 @@ export const eventoDeHoje = (data: string | null) => !data || data === diaManaus
 
 async function lerPedido(codigo: string): Promise<Linha | null> {
   const [l] = await rodar(sql`select p.id, p.codigo, p.status, p.nome, p.itens, p.pessoas, p.entraram, p.valor_na_porta, p.saldo_recebido_em, p.teste,
-      coalesce(e.nome, e.slug) as evento_nome, e.data as evento_data, pr.nome as convidado_de
-    from tk_pedidos p join tk_eventos e on e.id = p.evento_id left join pr_promoters pr on pr.id = p.convidado_de where p.codigo = ${codigo}`);
+      coalesce(e.nome, e.slug) as evento_nome, e.data as evento_data, coalesce(pr.nome, cl.socio) as convidado_de
+    from tk_pedidos p join tk_eventos e on e.id = p.evento_id left join pr_promoters pr on pr.id = p.convidado_de
+    left join tk_cortesia_links cl on cl.id = p.cortesia_link_id where p.codigo = ${codigo}`);
   if (!l) return null;
   return {
     evento: { nome: String(l.evento_nome), data: l.evento_data ? String(l.evento_data) : null },

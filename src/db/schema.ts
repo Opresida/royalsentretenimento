@@ -377,9 +377,29 @@ export const tkPedidos = pgTable('tk_pedidos', {
   // fase 3: regras de comissão CONGELADAS na hora da venda (só pedido com promoter). Mudar a comissão do produto depois
   // não muda o histórico. { "<codigo do produto>": { influencer: {tipo, valor}, recrutador: {…}, equipe: {…} } }
   regrasComissao: jsonb('regras_comissao'),
+  // link de cortesia do sócio (tk_cortesia_links): a pessoa preencheu o link e recebeu o convite nominal. Nunca é venda.
+  cortesiaLinkId: integer('cortesia_link_id'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId)]);
+}, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId),
+  // um e-mail = uma cortesia por evento, pelos links dos sócios (dois envios ao mesmo tempo não passam)
+  uniqueIndex('tk_pedidos_cortesia_email').on(t.eventoId, t.email).where(sql`cortesia_link_id is not null and status = 'cortesia'`)]);
+
+// ——— Links de cortesia dos sócios (04/12/2026, pedido do Humberto) ———
+// Cada sócio (Renan, Ricardo, Humberto…) tem um link por evento: /cortesia/<token>. Quem abre preenche nome e e-mail e recebe
+// na hora o convite nominal com QR (pedido 'cortesia', modalidade 'cortesia', no setor dos convidados do evento), creditado
+// ao sócio. `limite` vazio = sem teto; `usados` sobe na mesma instrução que confere o teto (dois envios não passam dele).
+export const tkCortesiaLinks = pgTable('tk_cortesia_links', {
+  id: serial('id').primaryKey(),
+  eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
+  socio: text('socio').notNull(),
+  token: text('token').notNull(),
+  ativo: boolean('ativo').notNull().default(true),
+  limite: integer('limite'),
+  usados: integer('usados').notNull().default(0),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex('tk_cortesia_links_token').on(t.token), index('tk_cortesia_links_evento').on(t.eventoId)]);
 
 // avisos do Asaas já recebidos (idempotência: o mesmo id nunca é processado duas vezes)
 export const tkWebhookEventos = pgTable('tk_webhook_eventos', {

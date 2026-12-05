@@ -70,3 +70,17 @@
 .tk-acompanha { margin: 0 0 4px; font-size: 13px; color: #C9C4B8; }
 .tk-acompanha b { color: var(--royal-ivory); font-weight: var(--weight-semibold); }
 .tk-lote { margin: 0; font-size: 13px; font-weight: var(--weight-semibold); letter-spacing: .02em; color: var(--royal-gold); }
+
+/* ——— Link de cortesia do sócio (/cortesia/<token>) ——— */
+.tk-cortesia { min-height: 0; max-width: 620px; margin: 0 auto; padding: clamp(26px, 4vw, 44px) var(--gutter) 48px; }
+.tk-cortesia__olho { margin: 0 0 10px; font-size: 12px; font-weight: var(--weight-bold); letter-spacing: .3em; text-transform: uppercase; color: var(--royal-gold); }
+.tk-cortesia__titulo { margin: 0 0 12px; font-size: clamp(24px, 3vw, 32px); font-weight: var(--weight-extrabold); line-height: 1.1; color: var(--royal-ivory); }
+.tk-cortesia__texto { margin: 0 0 26px; font-size: 15px; line-height: 1.6; color: #C9C4B8; }
+.tk-cortesia-form { display: flex; flex-direction: column; gap: 18px; }
+.tk-cortesia-form .ck-campos { grid-template-columns: minmax(0, 1fr); }
+.tk-cortesia-ok { text-align: left; padding: 24px 22px; }
+.tk-cortesia-ok h2 { margin: 6px 0 10px; font-size: 22px; line-height: 1.2; color: var(--royal-ivory); }
+.tk-cortesia-ok__selo { display: inline-block; margin: 0 !important; padding: 4px 10px; background: var(--royal-gold); color: #050505 !important; font-size: 11px !important; font-weight: var(--weight-bold); letter-spacing: .2em; text-transform: uppercase; }
+.tk-cortesia-ok__codigo { margin: 16px 0 6px !important; display: flex; flex-direction: column; gap: 4px; }
+.tk-cortesia-ok__codigo strong { font-size: 28px; letter-spacing: .18em; color: var(--royal-ivory); }
+.tk-cortesia-aviso { padding: 22px; border: 1px solid var(--border-subtle); background: #121110; color: var(--royal-ivory); font-size: 15px; line-height: 1.6; }
