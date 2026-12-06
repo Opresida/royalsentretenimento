@@ -11,15 +11,15 @@
 // receita "Bar" (vendido × preço), custo "Bar" do vendido e custo "Bar" das perdas/quebras/cortesias (a pagar ao
 // fornecedor). Idempotente (upsert pela chave); reabrir o bar tira as linhas. Evento fechado = nada muda.
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
 import { EMPRESA } from '@/lib/site';
 import { emailLigado, enviarEmail } from '@/lib/tickets/email';
 import { baseSite, moldura, salvarLocal } from '@/lib/promoters/email';
-import { CONDICOES_PEDIDO, fechamentoBar, numeroPedido, type DocPedido } from './bar';
+import { CONDICOES_PEDIDO, fechamentoBar, numeroPedido, type DocPedido, type ProdutoCalc } from './bar';
 import { dataLonga, hojeManaus, reais, totalUnidade } from './dinheiro';
 
-const { finBar, finBarItens, finBarPerdas, finBarAssinaturas, finBarRegistros, finEventos, finLancamentos } = schema;
+const { finBar, finBarItens, finBarPerdas, finBarAssinaturas, finBarRegistros, finBarCardapio, finBarCardapioComp, finEventos, finLancamentos } = schema;
 
 export const ORIGEM_BAR = 'bar_consignado';
 export type Prova = { ip: string; aparelho: string };
@@ -37,15 +37,28 @@ export async function lerBar(eventoId: number) {
     db.select().from(finBarAssinaturas).where(and(eq(finBarAssinaturas.barId, bar.id), eq(finBarAssinaturas.versao, bar.versao))).orderBy(asc(finBarAssinaturas.id)),
     db.select().from(finBarRegistros).where(eq(finBarRegistros.barId, bar.id)).orderBy(desc(finBarRegistros.id)).limit(40),
   ]);
+  const cardapio = await lerCardapio(bar.id);
   const vivas = bar.emitidoEm ? assinaturas.filter((a) => !a.canceladaEm) : [];
   return {
-    bar, itens, perdas, registros,
+    bar, itens, perdas, registros, cardapio,
     royals: vivas.find((a) => a.papel === 'royals') ?? null,
     fornecedor: vivas.find((a) => a.papel === 'fornecedor') ?? null,
     doc: bar.conteudo ? (JSON.parse(bar.conteudo) as DocPedido) : null,
   };
 }
 export type DadosBar = NonNullable<Awaited<ReturnType<typeof lerBar>>>;
+
+/** cardápio do bar (combos, drinks e doses) com a composição de cada produto, no formato das contas de bar.ts */
+export async function lerCardapio(barId: number): Promise<(ProdutoCalc & { ordem: number; comps: (ProdutoCalc['comps'][number] & { id: number })[] })[]> {
+  const db = await getDb();
+  const produtos = await db.select().from(finBarCardapio).where(eq(finBarCardapio.barId, barId)).orderBy(asc(finBarCardapio.ordem), asc(finBarCardapio.id));
+  if (!produtos.length) return [];
+  const comps = await db.select().from(finBarCardapioComp).where(inArray(finBarCardapioComp.cardapioId, produtos.map((p) => p.id))).orderBy(asc(finBarCardapioComp.id));
+  return produtos.map((p) => ({
+    id: p.id, nome: p.nome, tipo: p.tipo, preco: p.preco, qtdVendida: p.qtdVendida, ordem: p.ordem,
+    comps: comps.filter((c) => c.cardapioId === p.id).map((c) => ({ id: c.id, itemIds: (Array.isArray(c.itemIds) ? c.itemIds : []).map(Number), qtd: c.qtd, doseMl: c.doseMl })),
+  }));
+}
 
 export async function garantirBar(eventoId: number): Promise<Bar> {
   const db = await getDb();
@@ -77,13 +90,13 @@ export async function sincronizarBar(eventoId: number) {
     await db.delete(finLancamentos).where(and(eq(finLancamentos.eventoId, eventoId), eq(finLancamentos.origem, ORIGEM_BAR)));
     return;
   }
-  const f = fechamentoBar(d.itens, d.perdas);
+  const f = fechamentoBar(d.itens, d.perdas, d.cardapio);
   const data = ev.data ?? hojeManaus();
   const forn = bar.fornecedorNome?.trim() || 'fornecedor';
   const pago = !!bar.pagoFornecedorEm;
   const un = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'un.' : 'un.'}`;
   const linhas = [
-    { chave: chave(bar.id, 'receita'), tipo: 'receita', valor: f.receita, quitado: true, descricao: `Bar consignado · vendas (${un(f.qtdVendida)})` },
+    { chave: chave(bar.id, 'receita'), tipo: 'receita', valor: f.receita, quitado: true, descricao: `Bar consignado · vendas (${un(f.qtdVendida)}${f.qtdCardapio ? `; ${f.qtdCardapio.toLocaleString('pt-BR')} do cardápio` : ''})` },
     { chave: chave(bar.id, 'custo_vendido'), tipo: 'custo', valor: f.custoVendido, quitado: pago, descricao: `Bar consignado · custo do vendido, a pagar a ${forn} (${un(f.qtdVendida)})` },
     { chave: chave(bar.id, 'custo_perdas'), tipo: 'custo', valor: f.custoPerdas, quitado: pago, descricao: `Bar consignado · perdas, quebras e cortesias, a pagar a ${forn} (${un(f.qtdPerdas)})` },
   ];

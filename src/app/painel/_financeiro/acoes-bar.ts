@@ -6,14 +6,14 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getDb, schema } from '@/db';
 import { exigirAdmin, type Admin } from '@/lib/financeiro/auth';
-import { ehTipoPerda, fechamentoBar, signatarioRoyals } from '@/lib/financeiro/bar';
+import { ehTipoCardapio, ehTipoPerda, fechamentoBar, signatarioRoyals, usadosNoCardapio, volumeMl } from '@/lib/financeiro/bar';
 import { cancelarPedido, emailValido, emitirPedido, garantirBar, lerBar, registrarBar, reenviarConvite, sincronizarBar, type ResultadoEmail } from '@/lib/financeiro/bar-dados';
 import { lerTabelaFornecedor, type LeituraTabela } from '@/lib/financeiro/bar-importar';
 import { sociosDaRoyals } from '@/lib/financeiro/dados';
 import { lerNumero, reais } from '@/lib/financeiro/dinheiro';
 import { ehCsv, ErroImportar, MAX_IMPORTAR } from '@/lib/financeiro/importar';
 
-const { finBar, finBarItens, finBarPerdas, finEventos, finHistorico, finComprovantes } = schema;
+const { finBar, finBarItens, finBarPerdas, finBarCardapio, finBarCardapioComp, finEventos, finHistorico, finComprovantes } = schema;
 export type EstadoBar = { erro?: string; ok?: string } | null;
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -298,8 +298,12 @@ export async function salvarDevolucao(_: EstadoBar, f: FormData): Promise<Estado
     if (n + soma > (it.qtdEntregue ?? 0)) return { erro: `"${it.produto}": voltou ${n} + ${soma} de perdas passa do que chegou (${it.qtdEntregue ?? 0}).` };
     dev.set(it.id, n);
   }
+  // vendidos do cardápio (combos, drinks e doses), contados junto com a devolução
+  const vendidosCardapio = lerVendidos(f, d.cardapio);
+  if ('erro' in vendidosCardapio) return { erro: vendidosCardapio.erro };
   const db = await getDb();
   for (const [id, n] of dev) await db.update(finBarItens).set({ qtdDevolvida: n }).where(eq(finBarItens.id, id));
+  for (const [id, n] of vendidosCardapio.valores) await db.update(finBarCardapio).set({ qtdVendida: n, atualizadoEm: new Date() }).where(and(eq(finBarCardapio.id, id), eq(finBarCardapio.barId, d.bar.id)));
   await db.delete(finBarPerdas).where(eq(finBarPerdas.barId, d.bar.id));
   if (perdas.length) await db.insert(finBarPerdas).values(perdas.map((p) => ({ ...p, barId: d.bar.id, porNome: conferente })));
   await db.update(finBar).set({ devolucaoEm: new Date(), devolucaoPorNome: conferente, devolucaoRegistradoPor: admin.id, atualizadoEm: new Date() }).where(eq(finBar.id, d.bar.id));
@@ -318,10 +322,15 @@ async function fechar(admin: Admin, eventoId: number): Promise<EstadoBar> {
   if (!d) return { erro: 'Bar não encontrado.' };
   if (!d.bar.entregaEm) return { erro: 'Confira a entrega antes de fechar o bar.' };
   if (!d.bar.devolucaoEm) return { erro: 'Conte a devolução antes de fechar o bar.' };
-  const semPreco = d.itens.filter((i) => i.precoVenda == null);
-  if (semPreco.length) return { erro: `Falta o nosso preço de venda de ${semPreco.map((i) => `"${i.produto}"`).join(', ')}. Ponha na aba Bar antes de fechar.` };
-  const conta = fechamentoBar(d.itens, d.perdas);
+  // item sem nosso preço só pode fechar se sair pelo cardápio (as garrafas dos combos e drinks); preço 0 vale (baldes, geleiras)
+  const usados = usadosNoCardapio(d.cardapio);
+  const semPreco = d.itens.filter((i) => i.precoVenda == null && !usados.has(i.id));
+  if (semPreco.length) return { erro: `Falta o nosso preço de venda de ${semPreco.map((i) => `"${i.produto}"`).join(', ')}. Ponha na aba Bar antes de fechar (o que não é vendido leva 0; garrafa que só sai em combo/drink entra pelo cardápio).` };
+  const semContagem = d.cardapio.filter((p) => p.qtdVendida == null);
+  if (semContagem.length) return { erro: `Falta contar quantos foram vendidos de ${semContagem.map((p) => `"${p.nome}"`).join(', ')} (cardápio; nenhum = 0).` };
+  const conta = fechamentoBar(d.itens, d.perdas, d.cardapio);
   if (conta.invalidos) return { erro: 'Tem item com devolução e perdas acima do que chegou. Confira a contagem.' };
+  if (conta.excessos) return { erro: `O cardápio vendido consome mais do que saiu do estoque em ${conta.linhas.filter((l) => l.excesso > 0).map((l) => `"${l.produto}"`).join(', ')}. Confira os vendidos do cardápio e a devolução.` };
   const db = await getDb();
   await db.update(finBar).set({ fechadoEm: new Date(), fechadoPor: admin.id, atualizadoEm: new Date() }).where(eq(finBar.id, d.bar.id));
   await sincronizarBar(eventoId);
@@ -372,4 +381,119 @@ export async function alternarPagoFornecedor(f: FormData) {
   await historico(admin, eventoId, pago ? 'bar_pago' : 'bar_pago_desfeito', `pagamento ao fornecedor do bar`);
   atualizar(eventoId);
   redirect(ABA(eventoId));
+}
+
+// ——— cardápio do bar: combos, drinks e doses (Humberto, 06/12/2026) ———
+// Cada produto tem preço e composição em itens do bar; o que ele consome sai do disponível para venda solta. Editável
+// enquanto o bar não fecha (o cardápio é nosso: não entra no pedido timbrado, então muda mesmo depois de emitido).
+type CompForm = { itemIds?: unknown; modo?: string; qtd?: string; doseMl?: string; garrafaMl?: string };
+
+/** "vendidos do cardápio" do formulário: [{ id, qtd }] (vazio = ainda não contado) */
+function lerVendidos(f: FormData, cardapio: { id: number; nome: string }[]): { valores: Map<number, number | null> } | { erro: string } {
+  const bruto = f.get('cardapio');
+  const valores = new Map<number, number | null>();
+  if (bruto == null) return { valores };
+  let lista: { id: number; qtd: string }[];
+  try { lista = JSON.parse(String(bruto)); } catch { return { erro: 'Não deu para ler os vendidos do cardápio. Recarregue a página.' }; }
+  if (!Array.isArray(lista)) return { erro: 'Lista do cardápio inválida.' };
+  for (const p of cardapio) {
+    const b = lista.find((x) => Number(x.id) === p.id);
+    if (!b) continue;
+    const t = String(b.qtd ?? '').trim();
+    if (!t) { valores.set(p.id, null); continue; }
+    const n = lerQtd(t);
+    if (Number.isNaN(n)) return { erro: `"${p.nome}": quantos foram vendidos (número inteiro; nenhum = 0).` };
+    valores.set(p.id, n);
+  }
+  return { valores };
+}
+
+async function barEditavel(eventoId: number) {
+  if (!(await eventoAberto(eventoId))) return { erro: 'Este evento está fechado. Reabra para mexer no bar.' } as const;
+  const d = await lerBar(eventoId);
+  if (!d) return { erro: 'Cadastre os itens do bar antes do cardápio.' } as const;
+  if (d.bar.fechadoEm) return { erro: 'O bar está fechado. Reabra o bar para mudar o cardápio.' } as const;
+  return { d } as const;
+}
+
+export async function salvarProdutoCardapio(_: EstadoBar, f: FormData): Promise<EstadoBar> {
+  const admin = await exigirAdmin();
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await barEditavel(eventoId);
+  if ('erro' in r) return { erro: r.erro };
+  const { d } = r;
+  const id = Number(txt(f, 'id')) || null;
+  if (id && !d.cardapio.some((p) => p.id === id)) return { erro: 'Produto não encontrado. Recarregue a página.' };
+  const nome = txt(f, 'nome').slice(0, 120);
+  if (!nome) return { erro: 'Dê um nome ao produto (ex.: Combo Tanqueray + 4 Red Bull).' };
+  if (d.cardapio.some((p) => p.id !== id && p.nome.trim().toLowerCase() === nome.toLowerCase())) return { erro: `Já existe "${nome}" no cardápio.` };
+  const tipo = txt(f, 'tipo');
+  if (!ehTipoCardapio(tipo)) return { erro: 'Escolha o tipo: combo, drink, dose ou outro.' };
+  const preco = lerUnit(txt(f, 'preco'));
+  if (preco == null || Number.isNaN(preco)) return { erro: 'Confira o preço de venda.' };
+  let brutos: CompForm[];
+  try { brutos = JSON.parse(String(f.get('comps') ?? '[]')); } catch { return { erro: 'Não deu para ler a composição. Recarregue a página.' }; }
+  if (!Array.isArray(brutos) || !brutos.length) return { erro: 'Diga o que vai no produto (pelo menos um item do bar).' };
+  if (brutos.length > 12) return { erro: 'São mais de 12 componentes.' };
+  const comps: { itemIds: number[]; qtd: string; doseMl: number | null }[] = [];
+  for (const [k, b] of brutos.entries()) {
+    const ids = [...new Set((Array.isArray(b.itemIds) ? b.itemIds : []).map(Number))];
+    if (!ids.length) return { erro: `Componente ${k + 1}: escolha o item do bar.` };
+    const itens = ids.map((x) => d.itens.find((i) => i.id === x));
+    if (itens.some((i) => !i)) return { erro: `Componente ${k + 1}: item que não é deste bar. Recarregue a página.` };
+    if (b.modo === 'dose') {
+      const dose = lerQtd(b.doseMl);
+      if (Number.isNaN(dose) || dose <= 0 || dose > 3000) return { erro: `Componente ${k + 1}: tamanho da dose em ml (ex.: 50).` };
+      const garrafa = volumeMl(itens[0]!.produto) ?? lerQtd(b.garrafaMl);
+      if (Number.isNaN(garrafa) || garrafa <= 0) return { erro: `Componente ${k + 1}: quantos ml tem a garrafa de "${itens[0]!.produto}"?` };
+      comps.push({ itemIds: ids, qtd: String(Math.round((dose / garrafa) * 10000) / 10000), doseMl: dose });
+    } else {
+      const q = lerUnit(b.qtd);
+      if (q == null || Number.isNaN(q) || q <= 0 || q > 1000) return { erro: `Componente ${k + 1}: quantidade maior que zero (ex.: 4).` };
+      comps.push({ itemIds: ids, qtd: String(q), doseMl: null });
+    }
+  }
+  const db = await getDb();
+  let pid = id;
+  if (pid) {
+    await db.update(finBarCardapio).set({ nome, tipo, preco: String(preco), atualizadoEm: new Date() }).where(and(eq(finBarCardapio.id, pid), eq(finBarCardapio.barId, d.bar.id)));
+    await db.delete(finBarCardapioComp).where(eq(finBarCardapioComp.cardapioId, pid));
+  } else {
+    const [novo] = await db.insert(finBarCardapio).values({ barId: d.bar.id, nome, tipo, preco: String(preco), ordem: d.cardapio.length }).returning({ id: finBarCardapio.id });
+    pid = novo.id;
+  }
+  await db.insert(finBarCardapioComp).values(comps.map((c) => ({ ...c, cardapioId: pid! })));
+  await historico(admin, eventoId, 'bar_cardapio', `${id ? 'editou' : 'pôs'} "${nome}" no cardápio do bar (${reais(Math.round(preco * 100))})`);
+  atualizar(eventoId);
+  redirect(ABA(eventoId, `&cardapio=${id ? 'editado' : 'novo'}#cardapio`));
+}
+
+export async function excluirProdutoCardapio(f: FormData) {
+  const admin = await exigirAdmin();
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await barEditavel(eventoId);
+  if ('erro' in r) redirect(ABA(eventoId, '&erro=fechado'));
+  const p = r.d.cardapio.find((x) => x.id === Number(txt(f, 'id')));
+  if (!p) redirect(ABA(eventoId, '#cardapio'));
+  const db = await getDb();
+  await db.delete(finBarCardapio).where(and(eq(finBarCardapio.id, p.id), eq(finBarCardapio.barId, r.d.bar.id)));
+  await historico(admin, eventoId, 'bar_cardapio', `tirou "${p.nome}" do cardápio do bar`);
+  atualizar(eventoId);
+  redirect(ABA(eventoId, '&cardapio=tirado#cardapio'));
+}
+
+/** quantos de cada produto do cardápio já foram vendidos (pode contar durante o evento: o disponível baixa na hora) */
+export async function salvarVendidosCardapio(_: EstadoBar, f: FormData): Promise<EstadoBar> {
+  const admin = await exigirAdmin();
+  const eventoId = Number(txt(f, 'eventoId'));
+  const r = await barEditavel(eventoId);
+  if ('erro' in r) return { erro: r.erro };
+  const v = lerVendidos(f, r.d.cardapio);
+  if ('erro' in v) return { erro: v.erro };
+  const db = await getDb();
+  for (const [id, n] of v.valores) await db.update(finBarCardapio).set({ qtdVendida: n, atualizadoEm: new Date() }).where(and(eq(finBarCardapio.id, id), eq(finBarCardapio.barId, r.d.bar.id)));
+  const total = [...v.valores.values()].reduce<number>((s, n) => s + (n ?? 0), 0);
+  await historico(admin, eventoId, 'bar_cardapio_vendidos', `vendidos do cardápio: ${total.toLocaleString('pt-BR')}`);
+  atualizar(eventoId);
+  return { ok: 'Vendidos do cardápio salvos. O disponível para venda solta já baixou.' };
 }

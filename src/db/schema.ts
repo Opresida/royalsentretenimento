@@ -204,6 +204,31 @@ export const finBarPerdas = pgTable('fin_bar_perdas', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('fin_bar_perdas_bar').on(t.barId)]);
 
+// cardápio do bar (Humberto, 06/12/2026): combos, drinks e doses vendidos a partir dos itens do bar. Cada produto
+// tem preço e receita (composição): o combo "Tanqueray + 4 Red Bull" consome 1 garrafa + 4 latas, e essas latas saem do
+// disponível para venda solta. qtdVendida null = ainda não contado. O cardápio é nosso: não entra no pedido timbrado.
+export const finBarCardapio = pgTable('fin_bar_cardapio', {
+  id: serial('id').primaryKey(),
+  barId: integer('bar_id').notNull().references(() => finBar.id, { onDelete: 'cascade' }),
+  nome: text('nome').notNull(),
+  tipo: text('tipo').notNull(), // combo · drink · dose · outro
+  preco: numeric('preco', { precision: 16, scale: 4 }).notNull(),
+  qtdVendida: integer('qtd_vendida'),
+  ordem: integer('ordem').notNull().default(0),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+  atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('fin_bar_cardapio_bar').on(t.barId), uniqueIndex('fin_bar_cardapio_nome').on(t.barId, t.nome)]);
+
+// componente de um produto do cardápio: itemIds = itens do bar que se substituem ("4 Red Bull, qualquer sabor" = as 3
+// latas); qtd em unidades do item (aceita fração). Dose: doseMl preenchido e qtd = doseMl / ml da garrafa (do 1º item).
+export const finBarCardapioComp = pgTable('fin_bar_cardapio_comp', {
+  id: serial('id').primaryKey(),
+  cardapioId: integer('cardapio_id').notNull().references(() => finBarCardapio.id, { onDelete: 'cascade' }),
+  itemIds: jsonb('item_ids').notNull().$type<number[]>(),
+  qtd: numeric('qtd', { precision: 16, scale: 4 }).notNull(),
+  doseMl: integer('dose_ml'),
+}, (t) => [index('fin_bar_cardapio_comp_produto').on(t.cardapioId)]);
+
 // assinatura eletrônica do pedido: uma linha por parte (royals · fornecedor) e por versão. Link próprio (token),
 // código de 6 dígitos por e-mail (só o HMAC fica no banco), prova (IP, aparelho, data/hora, SHA-256).
 export const finBarAssinaturas = pgTable('fin_bar_assinaturas', {
@@ -640,3 +665,5 @@ export type FinBar = typeof finBar.$inferSelect;
 export type FinBarItem = typeof finBarItens.$inferSelect;
 export type FinBarPerda = typeof finBarPerdas.$inferSelect;
 export type FinBarAssinatura = typeof finBarAssinaturas.$inferSelect;
+export type FinBarCardapio = typeof finBarCardapio.$inferSelect;
+export type FinBarCardapioComp = typeof finBarCardapioComp.$inferSelect;

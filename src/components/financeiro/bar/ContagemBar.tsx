@@ -7,11 +7,12 @@ import { conferirEntrega, salvarDevolucao, type EstadoBar } from '@/app/painel/_
 import { enviarSemLimpar } from '@/components/painel/enviar';
 import { reduzirFoto } from '@/components/financeiro/FormLancamento';
 import { Arquivo, Camera } from '@/components/financeiro/icones';
+import { fechamentoBar, type ProdutoCalc } from '@/lib/financeiro/bar';
 
 const fmt = (x: number) => x.toLocaleString('pt-BR');
 const inteiro = (t: string) => { const v = Number(String(t).replace(/\./g, '').replace(',', '.')); return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0; };
 
-function Passo({ valor, onChange, rotulo }: { valor: string; onChange: (v: string) => void; rotulo: string }) {
+export function Passo({ valor, onChange, rotulo }: { valor: string; onChange: (v: string) => void; rotulo: string }) {
   const n = inteiro(valor);
   return (
     <span className="bar-passo">
@@ -86,24 +87,46 @@ export function ConferirEntrega({ eventoId, itens, pessoas, padrao, agoraTxt, fo
   );
 }
 
-export type ItemDevolucao = { id: number; produto: string; entregue: number; devolvido: number | null; perdas: { tipo: string; qtd: number; motivo: string }[] };
+export type ItemDevolucao = { id: number; produto: string; pedido: number; custo: string; preco: string | null; entregue: number; devolvido: number | null; perdas: { tipo: string; qtd: number; motivo: string }[] };
 type LinhaPerda = { tipo: string; qtd: string; motivo: string };
 
-export function Devolucao({ eventoId, itens, pessoas, padrao, podeFechar }: { eventoId: number; itens: ItemDevolucao[]; pessoas: string[]; padrao: string; podeFechar: string | null }) {
+export function Devolucao({ eventoId, itens, cardapio, pessoas, padrao, podeFechar }: { eventoId: number; itens: ItemDevolucao[]; cardapio: ProdutoCalc[]; pessoas: string[]; padrao: string; podeFechar: string | null }) {
   const [e, acao, enviando] = useActionState<EstadoBar, FormData>(salvarDevolucao, null);
   const [dev, setDev] = useState<Record<number, string>>(Object.fromEntries(itens.map((i) => [i.id, String(i.devolvido ?? 0)])));
   const [perdas, setPerdas] = useState<Record<number, LinhaPerda[]>>(Object.fromEntries(itens.map((i) => [i.id, i.perdas.map((p) => ({ tipo: p.tipo, qtd: String(p.qtd), motivo: p.motivo }))])));
   const mudarPerda = (id: number, k: number, p: Partial<LinhaPerda>) => setPerdas((s) => ({ ...s, [id]: s[id].map((x, j) => (j === k ? { ...x, ...p } : x)) }));
   const payload = itens.map((i) => ({ id: i.id, devolvido: dev[i.id] ?? '', perdas: perdas[i.id] ?? [] }));
   const vendidoTotal = itens.reduce((s, i) => s + (i.entregue - inteiro(dev[i.id] ?? '0') - (perdas[i.id] ?? []).reduce((a, p) => a + inteiro(p.qtd), 0)), 0);
+  // cardápio (combos, drinks, doses): vendidos contados aqui; a conta ao vivo mostra o avulso e o furo de cada item
+  const [vend, setVend] = useState<Record<number, string>>(Object.fromEntries(cardapio.map((p) => [p.id, p.qtdVendida == null ? '' : String(p.qtdVendida)])));
+  const vivo = fechamentoBar(
+    itens.map((i) => ({ id: i.id, produto: i.produto, qtdPedida: i.pedido, custoUnit: i.custo, precoVenda: i.preco, qtdEntregue: i.entregue, qtdDevolvida: inteiro(dev[i.id] ?? '0') })),
+    itens.flatMap((i) => (perdas[i.id] ?? []).map((p) => ({ itemId: i.id, tipo: p.tipo, qtd: inteiro(p.qtd) }))),
+    cardapio.map((p) => ({ ...p, qtdVendida: vend[p.id]?.trim() ? inteiro(vend[p.id]) : null })),
+  );
+  const linhaViva = (id: number) => vivo.linhas.find((l) => l.id === id);
 
   return (
     // o botão apertado (Salvar ou Fechar) vai junto: FormData(form, submitter)
     <form onSubmit={(ev) => { ev.preventDefault(); const f = new FormData(ev.currentTarget, (ev.nativeEvent as SubmitEvent).submitter as HTMLElement | null); startTransition(() => acao(f)); }} className="bar-cel">
       <input type="hidden" name="eventoId" value={eventoId} />
       <input type="hidden" name="itens" value={JSON.stringify(payload)} />
+      <input type="hidden" name="cardapio" value={JSON.stringify(cardapio.map((p) => ({ id: p.id, qtd: vend[p.id] ?? '' })))} />
+      {cardapio.length ? (
+        <>
+          <h2 className="fin-rot bar-cel__secao">Vendidos do cardápio</h2>
+          {cardapio.map((p) => (
+            <div key={p.id} className="bar-it bar-it--cdp">
+              <div className="bar-it__lin"><span className="bar-it__nome">{p.nome}</span><Passo valor={vend[p.id] ?? ''} onChange={(v) => setVend((s) => ({ ...s, [p.id]: v }))} rotulo={`Vendidos de ${p.nome}`} /></div>
+            </div>
+          ))}
+          <p className="fin-sub bar-cel__soma">Pelo caixa ou pelas fichas. Cada combo e drink baixa as garrafas e latas que leva.</p>
+          <h2 className="fin-rot bar-cel__secao">O que volta ao fornecedor</h2>
+        </>
+      ) : null}
       {itens.map((i) => {
         const ps = perdas[i.id] ?? [];
+        const lv = linhaViva(i.id);
         const qPerdas = ps.reduce((a, p) => a + inteiro(p.qtd), 0);
         const vendido = i.entregue - inteiro(dev[i.id] ?? '0') - qPerdas;
         return (
@@ -125,6 +148,14 @@ export function Devolucao({ eventoId, itens, pessoas, padrao, podeFechar }: { ev
               <button type="button" className="fin-mini" onClick={() => setPerdas((s) => ({ ...s, [i.id]: [...(s[i.id] ?? []), { tipo: 'perda', qtd: '', motivo: '' }] }))}>+ Perda, quebra ou cortesia</button>
               <span>vendido <b className={vendido < 0 ? 'vermelho' : 'ouro'}>{fmt(vendido)}</b></span>
             </div>
+            {lv?.usado ? (
+              <div className="bar-it__lin bar-it__cdp">
+                <span>no cardápio {fmt(lv.noCardapio)}</span>
+                {lv.excesso > 0 ? <span className="bar-selo bar-selo--falta">Cardápio passa {fmt(lv.excesso)}</span>
+                  : lv.furo > 0 ? <span className="bar-selo bar-selo--sobra">Furo {fmt(lv.furo)}</span>
+                  : lv.semPreco ? <span className="bar-selo bar-selo--ok">Bateu</span> : <span>avulso <b>{fmt(lv.avulso)}</b></span>}
+              </div>
+            ) : null}
           </div>
         );
       })}

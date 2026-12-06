@@ -3,9 +3,10 @@
 // Evento fechado = tudo somente leitura.
 import Link from 'next/link';
 import { cancelarPedidoAcao, alternarPagoFornecedor, reabrirBar } from '@/app/painel/_financeiro/acoes-bar';
-import { etapaBar, fechamentoBar, potencial, TIPOS_PERDA, type TipoPerda } from '@/lib/financeiro/bar';
+import { etapaBar, fechamentoBar, nomeComp, potencial, TIPOS_PERDA, volumeMl, type TipoPerda } from '@/lib/financeiro/bar';
 import { linkAssinatura, type DadosBar } from '@/lib/financeiro/bar-dados';
 import { pct, qtdTxt, reais, totalUnidade, unitTxt } from '@/lib/financeiro/dinheiro';
+import { ContarVendidos, EditorCardapio, type ProdutoUI } from './CardapioBar';
 import { CopiarLinkBar, EditorItens, FormEmitir, FormFecharBar, FormFornecedor, ReenviarLink } from './FormsBar';
 
 const PASSOS = ['Pedido', 'Documento', 'Conferência', 'Devolução', 'Fechamento'];
@@ -28,11 +29,18 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
   const etapa = bar ? etapaBar(bar) : 1;
   const emitido = !!bar?.emitidoEm;
   const travado = eventoFechado || !!bar?.fechadoEm;
-  const pot = potencial(itens);
-  const conta = fechamentoBar(itens, d?.perdas ?? []);
+  const cardapio = d?.cardapio ?? [];
+  const pot = potencial(itens, cardapio);
+  const conta = fechamentoBar(itens, d?.perdas ?? [], cardapio);
+  const usadas = conta.linhas.filter((l) => l.usado);
+  const produtosUI: ProdutoUI[] = conta.cardapio.map((c) => ({
+    id: c.id, nome: c.nome, tipo: c.tipo, preco: virgula(String(c.preco)), precoTxt: unitTxt(c.preco), qtdVendida: c.qtdVendida, receitaTxt: reais(c.receita),
+    compsTxt: c.comps.map((x) => nomeComp(x, itens)),
+    comps: c.comps.map((x) => ({ itemIds: x.itemIds, modo: x.doseMl ? 'dose' as const : 'un' as const, qtd: virgula(String(x.qtd)), doseMl: x.doseMl ? String(x.doseMl) : '50', garrafaMl: x.doseMl && Number(x.qtd) > 0 ? String(Math.round(x.doseMl / Number(x.qtd))) : '' })),
+  }));
   const base = `/painel/financeiro/eventos/${eventoId}/bar`;
   const prontoEmitir = !bar?.fornecedorNome ? 'Salve o fornecedor (nome e e-mail) antes.' : !bar.fornecedorEmail ? 'Falta o e-mail do fornecedor: é para onde vai o código da confirmação.' : !itens.some((i) => i.qtdPedida > 0) ? 'Salve pelo menos um item com quantidade.' : null;
-  const bloqueioFechar = !bar?.entregaEm ? 'Confira a entrega primeiro.' : !bar.devolucaoEm ? 'Conte a devolução primeiro.' : itens.some((i) => i.precoVenda == null) ? 'Falta o nosso preço de algum item.' : null;
+  const bloqueioFechar = !bar?.entregaEm ? 'Confira a entrega primeiro.' : !bar.devolucaoEm ? 'Conte a devolução primeiro.' : pot.semPreco ? 'Falta o nosso preço de algum item (o que não é vendido leva 0).' : conta.cardapioSemContagem ? 'Falta contar os vendidos do cardápio.' : conta.excessos ? 'O cardápio vendido passa do que saiu do estoque: confira.' : null;
   const linhasEditor = itens.map((i) => ({ id: i.id, produto: i.produto, qtd: String(i.qtdPedida), custo: virgula(i.custoUnit), preco: virgula(i.precoVenda) }));
 
   return (
@@ -48,6 +56,7 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
       {sp.entrega ? <p className="fin-aviso fin-aviso--ok" role="status">Entrega conferida.</p> : null}
       {sp.devolucao ? <p className="fin-aviso fin-aviso--ok" role="status">Devolução e perdas salvas.</p> : null}
       {sp.fechado ? <p className="fin-aviso fin-aviso--ok" role="status">Bar fechado. A receita e o custo do bar entraram no evento (Receitas e Custos, categoria Bar) e no fechamento dos sócios.</p> : null}
+      {sp.cardapio ? <p className="fin-aviso fin-aviso--ok" role="status">{sp.cardapio === 'novo' ? 'Produto posto no cardápio.' : sp.cardapio === 'editado' ? 'Produto do cardápio salvo.' : 'Produto tirado do cardápio.'}</p> : null}
       {sp.reaberto ? <p className="fin-aviso fin-aviso--ambar" role="status">Bar reaberto. As linhas do bar saíram do evento até fechar de novo.</p> : null}
       {sp.erro === 'confirmar' ? <p className="fin-aviso fin-aviso--erro" role="alert">Marque a confirmação para continuar.</p> : null}
       {sp.erro === 'cancelar' ? <p className="fin-aviso fin-aviso--erro" role="alert">Não deu para cancelar: a entrega já foi conferida.</p> : null}
@@ -61,7 +70,7 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
           {!emitido && !eventoFechado ? <Link className="fin-mini" href={`${base}/importar`}>Subir tabela (planilha · PDF · foto)</Link> : null}
         </div>
         <div className="fin-kpis bar-kpis">
-          <div className="fin-kpi"><span className="fin-rot">Faturamento possível</span><b>{reais(pot.faturamento, { inteiro: true })}</b>{pot.semPreco ? <small className="ambar">{pot.semPreco} sem o nosso preço</small> : null}</div>
+          <div className="fin-kpi"><span className="fin-rot">Faturamento possível</span><b>{reais(pot.faturamento, { inteiro: true })}</b>{pot.semPreco ? <small className="ambar">{pot.semPreco} sem o nosso preço</small> : pot.soCardapio ? <small>{pot.soCardapio} só pelo cardápio</small> : null}</div>
           <div className="fin-kpi"><span className="fin-rot">Custo do pedido</span><b>{reais(pot.custo, { inteiro: true })}</b><small>{qtdTxt(pot.qtd)} un.</small></div>
           <div className="fin-kpi"><span className="fin-rot">Lucro possível</span><b className="ouro">{reais(pot.lucro, { inteiro: true })}</b></div>
           <div className="fin-kpi"><span className="fin-rot">Margem</span><b className="verde">{pot.margemBp == null ? '—' : pct(pot.margemBp, 0)}</b></div>
@@ -79,6 +88,41 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
         )}
         {emitido && !travado ? <p className="fin-sub" style={{ fontSize: 12 }}>Pedido emitido: bebida, quantidade e custo estão no documento assinado. Só o nosso preço muda aqui. Para mudar o pedido, cancele e gere de novo.</p> : null}
       </section>
+
+      {/* cardápio: combos, drinks e doses (Humberto, 06/12/2026) */}
+      {itens.length ? (
+        <section className="fin-bloco" id="cardapio">
+          <div className="fin-bloco__cab"><h2 className="fin-h2">Cardápio · combos, drinks e doses</h2>{conta.cardapio.length ? <span className="fin-rot">{conta.cardapio.length} {conta.cardapio.length === 1 ? 'produto' : 'produtos'}</span> : null}</div>
+          <p className="fin-sub" style={{ marginTop: 0 }}>Cada produto diz o que leva dos itens do bar. O que o cardápio vende sai do disponível para venda solta (as 4 latas de cada combo, por exemplo) e entra na receita pelo preço do produto. Garrafa que só sai em combo, drink ou dose não precisa do nosso preço: entra por aqui.</p>
+          <EditorCardapio eventoId={eventoId} itens={itens.map((i) => ({ id: i.id, produto: i.produto, vol: volumeMl(i.produto) }))} produtos={produtosUI} editavel={!travado} />
+          {usadas.length ? (
+            <>
+              <h3 className="fin-rot" style={{ margin: '22px 0 8px' }}>Estoque disponível para venda solta</h3>
+              <div className="fin-tabela-rolo">
+                <table className="fin-tabela fin-tabela--cartoes bar-tab-estoque">
+                  <thead><tr><th>Item</th><th>{bar?.entregaEm ? 'Entregue' : 'Pedido'}</th><th>No cardápio</th><th>Perdas</th>{bar?.devolucaoEm ? <th>Voltou</th> : null}<th>Disponível</th></tr></thead>
+                  <tbody>{usadas.map((l) => (
+                    <tr key={l.id}>
+                      <td>{l.produto}</td>
+                      <td data-r={bar?.entregaEm ? 'Entregue' : 'Pedido'}>{qtdTxt(l.entregue ?? l.pedido)}</td>
+                      <td data-r="No cardápio">{qtdTxt(l.noCardapio)}</td>
+                      <td data-r="Perdas">{qtdTxt(l.perdas)}</td>
+                      {bar?.devolucaoEm ? <td data-r="Voltou">{qtdTxt(l.devolvido ?? 0)}</td> : null}
+                      <td data-r="Disponível" className={l.disponivel < 0 ? 'vermelho' : 'ouro'}><b>{qtdTxt(l.disponivel)}</b></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+          {conta.cardapio.length && !travado ? (
+            <details className="fin-detalhes" style={{ marginTop: 16 }} open={conta.cardapio.some((c) => c.qtdVendida != null) || undefined}>
+              <summary className="fin-mini fin-mini--ouro">Contar vendidos do cardápio</summary>
+              <ContarVendidos eventoId={eventoId} produtos={conta.cardapio.map((c) => ({ id: c.id, nome: c.nome, qtdVendida: c.qtdVendida }))} />
+            </details>
+          ) : null}
+        </section>
+      ) : null}
 
       {/* fornecedor */}
       <section className="fin-bloco">
@@ -169,14 +213,25 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
             {bar.fechadoEm ? <span className="fin-selo bar-selo-entra">Entra no fechamento</span> : null}
           </div>
           <div className="fin-kpis bar-kpis">
-            <div className="fin-kpi"><span className="fin-rot">Vendido (receita)</span><b className="verde">{reais(conta.receita, { inteiro: true })}</b><small>{qtdTxt(conta.qtdVendida)} un.</small></div>
+            <div className="fin-kpi"><span className="fin-rot">Vendido (receita)</span><b className="verde">{reais(conta.receita, { inteiro: true })}</b><small>{qtdTxt(conta.qtdVendida)} un.{conta.cardapio.length ? ` · ${qtdTxt(conta.qtdCardapio)} do cardápio` : ''}</small></div>
             <div className="fin-kpi"><span className="fin-rot">A pagar ao fornecedor</span><b className="vermelho">{reais(conta.aPagar, { inteiro: true })}</b><small>{bar.pagoFornecedorEm ? <span className="verde">pago em {hora(bar.pagoFornecedorEm)}</span> : 'a pagar'}</small></div>
             <div className="fin-kpi"><span className="fin-rot">Lucro do bar</span><b className={conta.lucro >= 0 ? 'ouro' : 'vermelho'}>{reais(conta.lucro, { inteiro: true })}</b></div>
             <div className="fin-kpi"><span className="fin-rot">Faltou na entrega</span><b className={conta.faltou ? 'vermelho' : ''}>{reais(conta.faltou, { inteiro: true })}</b></div>
+            {conta.cardapio.length && bar.devolucaoEm ? <div className="fin-kpi"><span className="fin-rot">Furo (saiu e não vendeu)</span><b className={conta.furoReais ? 'vermelho' : 'verde'}>{reais(conta.furoReais, { inteiro: true })}</b><small>{qtdTxt(conta.furo)} un. a custo</small></div> : null}
           </div>
+          {conta.excessos ? <p className="fin-aviso fin-aviso--erro" role="alert">O cardápio vendido consome mais do que saiu do estoque em {conta.linhas.filter((l) => l.excesso > 0).map((l) => `${l.produto} (${qtdTxt(l.excesso)} a mais)`).join(', ')}. Confira os vendidos do cardápio e a devolução.</p> : null}
+          {conta.cardapio.length ? (
+            <div className="fin-tabela-rolo" style={{ marginBottom: 16 }}>
+              <table className="fin-tabela fin-tabela--cartoes">
+                <thead><tr><th>Cardápio</th><th>Vendidos</th><th>Preço</th><th>Receita</th></tr></thead>
+                <tbody>{conta.cardapio.map((c) => <tr key={c.id}><td>{c.nome}</td><td data-r="Vendidos">{c.qtdVendida == null ? <span className="ambar">a contar</span> : qtdTxt(c.qtdVendida)}</td><td data-r="Preço">{unitTxt(c.preco)}</td><td data-r="Receita" className="verde">{reais(c.receita)}</td></tr>)}</tbody>
+                <tfoot><tr><td>Total do cardápio</td><td data-r="Vendidos">{qtdTxt(conta.qtdCardapio)}</td><td /><td data-r="Receita">{reais(conta.receitaCardapio)}</td></tr></tfoot>
+              </table>
+            </div>
+          ) : null}
           <div className="fin-tabela-rolo">
             <table className="fin-tabela fin-tabela--cartoes bar-tab-fech">
-              <thead><tr><th>Bebida</th><th>Pedido</th><th>Entregue</th><th>Voltou</th><th>Perda</th><th>Vendido</th><th>Custo a pagar</th><th>Receita</th><th>Lucro</th></tr></thead>
+              <thead><tr><th>Bebida</th><th>Pedido</th><th>Entregue</th><th>Voltou</th><th>Perda</th><th>Vendido</th>{conta.cardapio.length ? <><th>No cardápio</th><th>Avulso</th><th>Furo</th></> : null}<th>Custo a pagar</th><th>Receita</th><th>Lucro</th></tr></thead>
               <tbody>
                 {conta.linhas.map((l) => (
                   <tr key={l.id}>
@@ -186,23 +241,33 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
                     <td data-r="Voltou">{l.devolvido == null ? '—' : qtdTxt(l.devolvido)}</td>
                     <td data-r="Perda">{qtdTxt(l.perdas)}</td>
                     <td data-r="Vendido" className={l.invalido ? 'vermelho' : ''}>{qtdTxt(l.vendido)}</td>
+                    {conta.cardapio.length ? <>
+                      <td data-r="No cardápio" className={l.excesso > 0 ? 'vermelho' : ''}>{l.usado ? qtdTxt(l.noCardapio) : '—'}</td>
+                      <td data-r="Avulso">{qtdTxt(l.avulso)}</td>
+                      <td data-r="Furo" className={l.furo > 0 ? 'vermelho' : ''}>{l.furo > 0 ? `${qtdTxt(l.furo)} · ${reais(l.furoReais)}` : '—'}</td>
+                    </> : null}
                     <td data-r="Custo a pagar">{reais(l.aPagar)}</td>
                     <td data-r="Receita">{reais(l.receita)}</td>
                     <td data-r="Lucro" className="ouro">{reais(l.lucro)}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><td>Total</td><td data-r="Pedido">{qtdTxt(conta.qtdPedida)}</td><td data-r="Entregue">{qtdTxt(conta.qtdEntregue)}</td><td data-r="Voltou">{qtdTxt(conta.qtdDevolvida)}</td><td data-r="Perda">{qtdTxt(conta.qtdPerdas)}</td><td data-r="Vendido">{qtdTxt(conta.qtdVendida)}</td><td data-r="Custo a pagar">{reais(conta.aPagar)}</td><td data-r="Receita">{reais(conta.receita)}</td><td data-r="Lucro">{reais(conta.lucro)}</td></tr></tfoot>
+              <tfoot><tr><td>Total</td><td data-r="Pedido">{qtdTxt(conta.qtdPedida)}</td><td data-r="Entregue">{qtdTxt(conta.qtdEntregue)}</td><td data-r="Voltou">{qtdTxt(conta.qtdDevolvida)}</td><td data-r="Perda">{qtdTxt(conta.qtdPerdas)}</td><td data-r="Vendido">{qtdTxt(conta.qtdVendida)}</td>{conta.cardapio.length ? <><td /><td /><td data-r="Furo">{reais(conta.furoReais)}</td></> : null}<td data-r="Custo a pagar">{reais(conta.aPagar)}</td><td data-r="Receita">{reais(conta.receitaAvulsa)}</td><td data-r="Lucro">{reais(conta.receitaAvulsa - conta.aPagar)}</td></tr></tfoot>
             </table>
           </div>
           <div className="fin-conta bar-conta">
-            <div><span>Receita do bar (vendido × nosso preço)</span><b className="verde">{reais(conta.receita)}</b></div>
+            {conta.cardapio.length ? <>
+              <div><span>Venda solta (avulso × nosso preço)</span><b className="verde">{reais(conta.receitaAvulsa)}</b></div>
+              <div><span>+ Cardápio (combos, drinks e doses)</span><b className="verde">{reais(conta.receitaCardapio)}</b></div>
+              <div><span>= Receita do bar</span><b className="verde">{reais(conta.receita)}</b></div>
+            </> : <div><span>Receita do bar (vendido × nosso preço)</span><b className="verde">{reais(conta.receita)}</b></div>}
             <div><span>− Custo do vendido</span><b className="vermelho">{reais(conta.custoVendido)}</b></div>
             <div><span>− Custo das perdas, quebras e cortesias</span><b className="vermelho">{reais(conta.custoPerdas)}</b></div>
             <div className="fin-conta__total"><span>= Lucro do bar</span><b className="ouro">{reais(conta.lucro)}</b></div>
             <div><span>A pagar ao fornecedor (vendido + perdas)</span><b>{reais(conta.aPagar)}</b></div>
             <div><span>Pedido × entregue (a custo)</span><b className={conta.difReais < 0 ? 'vermelho' : ''}>{reais(conta.difReais, { sinal: true })}</b></div>
             <div><span>Devolvido ao fornecedor ({qtdTxt(conta.qtdDevolvida)} un.)</span><span>não entra na conta</span></div>
+            {conta.cardapio.length ? <div><span>Furo: saiu do estoque e o cardápio não explica ({qtdTxt(conta.furo)} un., a custo)</span><b className={conta.furoReais ? 'vermelho' : ''}>{reais(conta.furoReais)}</b></div> : null}
           </div>
           {d!.perdas.length ? (
             <>
