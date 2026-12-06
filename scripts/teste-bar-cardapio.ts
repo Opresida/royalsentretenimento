@@ -59,9 +59,11 @@ igual('excesso no Tanqueray (9 − 8)', [ex.excessos, ex.linhas.find((x) => x.id
 const dose = consumoCardapio([it(34, 'Vodka Absolut 1 L', 10, 6, 109.908, null)], [], [{ id: 2, nome: 'Dose Absolut', tipo: 'dose', preco: 28, qtdVendida: 70, comps: [{ itemIds: [34], qtd: 0.05, doseMl: 50 }] }]);
 igual('70 doses de 50 ml = 3,5 garrafas', dose.get(34), 3.5);
 
-// potencial: garrafa do cardápio não é "sem preço"
+// potencial (06/12): garrafa com combo entra como combo vendido; as latas do combo saem da venda solta
 const pot = potencial(itens, [combo]);
-igual('potencial: sem preço 0, só cardápio 1', [pot.semPreco, pot.soCardapio], [0, 1]);
+igual('potencial: sem preço 0, só cardápio 0, 20 combos', [pot.semPreco, pot.soCardapio, pot.combos], [0, 0, 20]);
+igual('potencial: 20 × 380 + (408 − 80) × 18', pot.faturamento, 760000 + 328 * 1800);
+igual('potencial: 80 latas nos combos', pot.linhas.filter((x) => x.id !== 33).reduce((s, x) => s + x.noCombo, 0), 80);
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\nTudo certo.');
 process.exit(falhas ? 1 : 0);

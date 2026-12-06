@@ -128,12 +128,41 @@ export function nomeComp(c: CompCalc, itens: { id: number; produto: string }[]):
  *  como "sem preço" (a receita delas vem do cardápio, que não tem projeção). */
 export function potencial(itens: ItemCalc[], produtos: ProdutoCalc[] = []) {
   const usados = usadosNoCardapio(produtos);
+  // 06/12/2026 (Humberto): a garrafa sem nosso preço que tem COMBO entra no faturamento possível como combo vendido
+  // (uma garrafa = um combo, pelo maior preço entre os combos dela). Os outros itens do combo (as 4 latas de Red Bull)
+  // saem da venda solta projetada, para a lata não contar duas vezes. Disponível = entregue (ou o pedido, antes da conferência).
+  const disp = new Map(itens.map((i) => [i.id, Math.max(0, i.qtdEntregue ?? i.qtdPedida)]));
+  const consumido = new Map<number, number>(itens.map((i) => [i.id, 0]));
+  const combosDa = new Map<number, { nome: string; preco: number; n: number }>();
+  for (const i of itens) {
+    if (num(i.precoVenda) != null) continue;
+    const cands = produtos
+      .map((p) => ({ p, c: p.comps.find((c) => c.itemIds.length === 1 && c.itemIds[0] === i.id && !c.doseMl && Number(c.qtd) >= 1) }))
+      .filter((x): x is { p: ProdutoCalc; c: CompCalc } => !!x.c)
+      .sort((a, b) => Number(b.p.preco) - Number(a.p.preco));
+    if (!cands.length) continue;
+    const { p, c } = cands[0];
+    const n = Math.floor((disp.get(i.id) ?? 0) / Number(c.qtd));
+    if (n <= 0) continue;
+    combosDa.set(i.id, { nome: p.nome, preco: num(p.preco) ?? 0, n });
+    consumido.set(i.id, (consumido.get(i.id) ?? 0) + n * Number(c.qtd));
+    for (const o of p.comps) {
+      if (o === c || o.doseMl) continue;
+      const ids = o.itemIds.filter((id) => disp.has(id));
+      if (!ids.length) continue;
+      const livre = ids.map((id) => Math.max(0, (disp.get(id) ?? 0) - (consumido.get(id) ?? 0)));
+      const parte = ids.length === 1 ? [n * Number(o.qtd)] : repartir(n * Number(o.qtd), livre, true);
+      ids.forEach((id, k) => consumido.set(id, (consumido.get(id) ?? 0) + parte[k]));
+    }
+  }
   const linhas = itens.map((i) => {
     const custo = num(i.custoUnit) ?? 0;
     const preco = num(i.precoVenda);
     const custoTotal = totalUnidade(i.qtdPedida, custo);
-    const faturamento = preco == null ? 0 : totalUnidade(i.qtdPedida, preco);
-    return { id: i.id, produto: i.produto, qtd: i.qtdPedida, custo, preco, custoTotal, faturamento, lucro: faturamento - custoTotal, cardapio: usados.has(i.id) };
+    const combo = combosDa.get(i.id) ?? null;
+    const noCombo = combo ? 0 : Math.min(consumido.get(i.id) ?? 0, disp.get(i.id) ?? 0);
+    const faturamento = combo ? totalUnidade(combo.n, combo.preco) : preco == null ? 0 : totalUnidade(Math.max(0, (disp.get(i.id) ?? 0) - noCombo), preco);
+    return { id: i.id, produto: i.produto, qtd: i.qtdPedida, custo, preco, custoTotal, faturamento, lucro: faturamento - custoTotal, cardapio: usados.has(i.id), combo, noCombo };
   });
   const faturamento = linhas.reduce((s, l) => s + l.faturamento, 0);
   const custo = linhas.reduce((s, l) => s + l.custoTotal, 0);
@@ -142,7 +171,8 @@ export function potencial(itens: ItemCalc[], produtos: ProdutoCalc[] = []) {
     linhas, faturamento, custo, lucro, qtd: linhas.reduce((s, l) => s + l.qtd, 0),
     margemBp: faturamento > 0 ? Math.round((lucro / faturamento) * 10000) : null,
     semPreco: linhas.filter((l) => l.preco == null && !l.cardapio).length,
-    soCardapio: linhas.filter((l) => l.preco == null && l.cardapio).length,
+    soCardapio: linhas.filter((l) => l.preco == null && l.cardapio && !l.combo).length,
+    combos: linhas.reduce((s, l) => s + (l.combo?.n ?? 0), 0),
   };
 }
 

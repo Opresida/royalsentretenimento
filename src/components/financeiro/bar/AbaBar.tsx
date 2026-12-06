@@ -70,7 +70,7 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
           {!emitido && !eventoFechado ? <Link className="fin-mini" href={`${base}/importar`}>Subir tabela (planilha · PDF · foto)</Link> : null}
         </div>
         <div className="fin-kpis bar-kpis">
-          <div className="fin-kpi"><span className="fin-rot">Faturamento possível</span><b>{reais(pot.faturamento, { inteiro: true })}</b>{pot.semPreco ? <small className="ambar">{pot.semPreco} sem o nosso preço</small> : pot.soCardapio ? <small>{pot.soCardapio} só pelo cardápio</small> : null}</div>
+          <div className="fin-kpi"><span className="fin-rot">Faturamento possível</span><b>{reais(pot.faturamento, { inteiro: true })}</b>{pot.semPreco ? <small className="ambar">{pot.semPreco} sem o nosso preço</small> : pot.combos ? <small>{pot.combos} garrafas contadas como combo{pot.soCardapio ? ` · ${pot.soCardapio} só pelo cardápio` : ''}</small> : pot.soCardapio ? <small>{pot.soCardapio} só pelo cardápio</small> : null}</div>
           <div className="fin-kpi"><span className="fin-rot">Custo do pedido</span><b>{reais(pot.custo, { inteiro: true })}</b><small>{qtdTxt(pot.qtd)} un.</small></div>
           <div className="fin-kpi"><span className="fin-rot">Lucro possível</span><b className="ouro">{reais(pot.lucro, { inteiro: true })}</b></div>
           <div className="fin-kpi"><span className="fin-rot">Margem</span><b className="verde">{pot.margemBp == null ? '—' : pct(pot.margemBp, 0)}</b></div>
@@ -79,7 +79,7 @@ export function AbaBar({ eventoId, eventoFechado, d, manual, signatario, sp }: P
           <div className="fin-tabela-rolo">
             <table className="fin-tabela fin-tabela--cartoes">
               <thead><tr><th>Bebida</th><th>Qtd pedida</th><th>Custo un.</th><th>Nosso preço</th><th>Faturamento</th><th>Lucro possível</th></tr></thead>
-              <tbody>{pot.linhas.map((l) => <tr key={l.id}><td>{l.produto}</td><td data-r="Qtd pedida">{qtdTxt(l.qtd)}</td><td data-r="Custo un.">{unitTxt(l.custo)}</td><td data-r="Nosso preço">{l.preco == null ? '—' : unitTxt(l.preco)}</td><td data-r="Faturamento">{reais(l.faturamento)}</td><td data-r="Lucro possível" className="ouro">{reais(l.lucro)}</td></tr>)}</tbody>
+              <tbody>{pot.linhas.map((l) => <tr key={l.id}><td>{l.produto}{l.combo ? <small className="bar-pot-nota"> → {qtdTxt(l.combo.n)} × {l.combo.nome} ({unitTxt(l.combo.preco)})</small> : l.noCombo ? <small className="bar-pot-nota"> · {qtdTxt(l.noCombo)} vão nos combos</small> : null}</td><td data-r="Qtd pedida">{qtdTxt(l.qtd)}</td><td data-r="Custo un.">{unitTxt(l.custo)}</td><td data-r="Nosso preço">{l.combo ? 'combo' : l.preco == null ? '—' : unitTxt(l.preco)}</td><td data-r="Faturamento">{reais(l.faturamento)}</td><td data-r="Lucro possível" className="ouro">{reais(l.lucro)}</td></tr>)}</tbody>
               <tfoot><tr><td>Total</td><td data-r="Qtd">{qtdTxt(pot.qtd)}</td><td /><td /><td data-r="Faturamento">{reais(pot.faturamento)}</td><td data-r="Lucro">{reais(pot.lucro)}</td></tr></tfoot>
             </table>
           </div>

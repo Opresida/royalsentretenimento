@@ -659,3 +659,4 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .cdoc .cr-tabela--lanc tbody td:nth-child(2), .cdoc .cr-tabela--lanc thead th:nth-child(2), .cdoc .cr-tabela--lanc tbody td:nth-child(3), .cdoc .cr-tabela--lanc thead th:nth-child(3) { text-align: left; white-space: normal; }
 .cdoc .cr-tabela--lanc tbody td:nth-child(2) { width: 100%; }
 .cdoc .cr-tabela--lanc tfoot td:first-child { text-align: left; }
+.bar-pot-nota { display: block; opacity: .65; font-size: .78em; margin-top: 2px; }
