@@ -577,3 +577,59 @@ body:has(.fin) { padding-bottom: 0 !important; }
 
 /* documento do pedido dentro do painel */
 .bar-doc { border: 1px solid var(--border-subtle); overflow: hidden; max-width: 900px; }
+
+/* ——— aba Custos: Lançamentos | Por categoria, lupa e Exportar PDF (05/12/2026) ——— */
+.fin-custos-ferr { display: grid; gap: 10px; margin-bottom: 12px; }
+.fin-custos-visao { min-width: 0; }
+.fin-busca { position: relative; display: flex; align-items: center; min-width: 0; }
+.fin-busca__lupa { position: absolute; left: 14px; width: 18px; height: 18px; color: var(--royal-gold); pointer-events: none; }
+.fin .fin-busca input[type=search] { padding-left: 42px; }
+.fin .fin-busca--cheia input[type=search] { padding-right: 86px; }
+.fin-busca input[type=search]::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.fin-busca__limpar { position: absolute; right: 6px; height: 34px; padding: 0 10px; background: none; border: 1px solid var(--border-default); color: var(--text-secondary); font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+.fin-busca__limpar:hover { border-color: var(--royal-gold); color: var(--text-primary); }
+.fin-custos-pdf { height: 40px; }
+.fin-custos-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 10px 0; border-bottom: 1px solid var(--border-default); margin-bottom: 4px; font-size: 13px; color: var(--text-muted); }
+.fin-custos-status b { color: var(--text-primary); }
+.fin-custos-cat { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; }
+.fin-custos-cat b { color: var(--royal-gold); }
+@container (min-width: 760px) {
+  .fin-custos-ferr { grid-template-columns: 320px minmax(0, 1fr) auto; align-items: center; }
+  .fin-custos-pdf { height: 48px; }
+}
+
+/* visão por categoria: cartão no celular, tabela no computador (mesmo HTML) */
+.fin-catvisao__lista { list-style: none; margin: 0; padding: 0; }
+.fin-catlinha, .fin-catvisao__total { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; width: 100%; padding: 14px 0; text-align: left; }
+.fin-catlinha { background: none; border: 0; border-bottom: 1px solid var(--border-subtle); color: inherit; font: inherit; cursor: pointer; }
+.fin-catlinha:hover .fin-catlinha__nome, .fin-catlinha:focus-visible .fin-catlinha__nome { color: var(--royal-gold); }
+.fin-catlinha__nome { color: var(--text-primary); font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; overflow-wrap: anywhere; }
+.fin-catlinha__total { color: var(--text-primary); font-size: 16px; font-weight: 800; text-align: right; white-space: nowrap; }
+.fin-catlinha__n, .fin-catlinha__pct { font-size: 12px; color: var(--text-muted); }
+.fin-catlinha__nome { grid-area: 1 / 1; }
+.fin-catlinha__total { grid-area: 1 / 2; }
+.fin-catlinha__n { grid-area: 2 / 1; }
+.fin-catlinha__pct { grid-area: 2 / 2; text-align: right; color: var(--text-secondary); font-weight: 700; }
+.fin-catlinha__barra { grid-area: 3 / 1 / 4 / -1; }
+.fin-catvisao__total { border-top: 2px solid var(--royal-gold); margin-top: -1px; }
+.fin-catvisao__total .fin-catlinha__nome { color: var(--royal-gold); }
+.fin-catvisao__total .fin-catlinha__total { font-size: 18px; }
+.fin-catvisao__cab { display: none; }
+@container (min-width: 760px) {
+  .fin-catvisao__cab, .fin-catlinha, .fin-catvisao__total { grid-template-columns: minmax(0, 1fr) 160px 110px 160px; gap: 6px 16px; }
+  .fin-catvisao__cab { display: grid; padding-bottom: 10px; border-bottom: 1px solid var(--border-default); font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); font-weight: 600; }
+  .fin-catvisao__cab span:nth-child(n+2) { text-align: right; }
+  .fin-catlinha__n { grid-area: 1 / 2; text-align: right; font-size: 13px; }
+  .fin-catlinha__pct { grid-area: 1 / 3; font-size: 13px; }
+  .fin-catlinha__total { grid-area: 1 / 4; }
+  .fin-catlinha__barra { grid-area: 2 / 1 / 3 / -1; }
+}
+
+/* relatório de custos no papel timbrado (/custos-pdf), sobre a tabela .pb-itens do pedido do bar */
+.cdoc .cr-tabela td small { font-size: 8pt; color: #5d574b; }
+.cdoc .cr-tabela tr { break-inside: avoid; page-break-inside: avoid; }
+/* o total sai só no fim da tabela (como tfoot ele repetiria em toda página impressa, igual ao cabeçalho) */
+.cdoc .cr-tabela tfoot { display: table-row-group; }
+.cdoc .cr-tabela--lanc tbody td:nth-child(2), .cdoc .cr-tabela--lanc thead th:nth-child(2), .cdoc .cr-tabela--lanc tbody td:nth-child(3), .cdoc .cr-tabela--lanc thead th:nth-child(3) { text-align: left; white-space: normal; }
+.cdoc .cr-tabela--lanc tbody td:nth-child(2) { width: 100%; }
+.cdoc .cr-tabela--lanc tfoot td:first-child { text-align: left; }

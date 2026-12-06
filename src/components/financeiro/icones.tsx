@@ -12,3 +12,4 @@ export const OlhoFechado = (p: P) => <svg {...base} {...p}><path d="M3 3l18 18M1
 export const Seta = (p: P) => <svg {...base} {...p}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
 export const Camera = (p: P) => <svg {...base} {...p}><path d="M3 7h4l2-3h6l2 3h4v13H3z" /><circle cx="12" cy="13" r="4" /></svg>;
 export const Arquivo = (p: P) => <svg {...base} {...p}><path d="M6 2h9l5 5v15H6z" /><path d="M14 2v6h6" /></svg>;
+export const Lupa = (p: P) => <svg {...base} {...p}><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></svg>;

@@ -20,6 +20,8 @@ import { painelPromoters } from '@/lib/promoters/fechamento';
 import { AbaBar } from '@/components/financeiro/bar/AbaBar';
 import { signatarioRoyals } from '@/lib/financeiro/bar';
 import { barManual, lerBar } from '@/lib/financeiro/bar-dados';
+import { AbaCustos } from '@/components/financeiro/AbaCustos';
+import { lerVisao } from '@/lib/financeiro/busca-custos';
 
 type Aba = 'resumo' | 'custos' | 'receitas' | 'bar' | 'ingressos' | 'promoters' | 'socios' | 'fechamento';
 const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['bar', 'Bar'], ['ingressos', 'Ingressos'], ['promoters', 'Promoters'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
@@ -47,7 +49,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: d?.ev.nome ?? 'Evento' };
 }
 
-export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string; r?: string; ok?: string; itensImportados?: string; salvos?: string; emitido?: string; cancelado?: string; entrega?: string; devolucao?: string; fechado?: string; reaberto?: string }> }) {
+export default async function PaginaEvento({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ aba?: string; salvo?: string; erro?: string; importados?: string; nova?: string; r?: string; ok?: string; itensImportados?: string; salvos?: string; emitido?: string; cancelado?: string; entrega?: string; devolucao?: string; fechado?: string; reaberto?: string; visao?: string; q?: string; cat?: string }> }) {
   await exigirAdmin(); // a página confere sozinha: o layout roda em paralelo e não protege o conteúdo
   const { id } = await params;
   const sp = await searchParams;
@@ -153,7 +155,11 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
             ) : null}
           </div>
           {aba === 'receitas' && porCatRec.length ? <p className="fin-sub" style={{ marginTop: -4, marginBottom: 10 }}>{porCatRec.map(([k, v]) => `${k} ${reais(v, { inteiro: true })}`).join(' · ')}</p> : null}
-          <ListaLancamentos lancs={aba === 'custos' ? custos : receitas} vazio={aba === 'custos' ? 'Nenhum custo lançado.' : 'Nenhuma receita lançada.'} socios={temSocios} travado={fechado} />
+          {aba === 'custos' ? (
+            <AbaCustos eventoId={ev.id} lancs={custos} socios={temSocios} travado={fechado} inicial={{ visao: lerVisao(sp.visao), q: sp.q ?? '', cat: sp.cat && custos.some((l) => l.categoria === sp.cat) ? sp.cat : null }} />
+          ) : (
+            <ListaLancamentos lancs={receitas} vazio="Nenhuma receita lançada." socios={temSocios} travado={fechado} />
+          )}
           {temSocios ? <p className="fin-sub" style={{ fontSize: 12, marginTop: 14 }}>O olho mostra se os sócios veem o comprovante. Toque para mostrar ou esconder.</p> : null}
         </section>
       ) : null}
