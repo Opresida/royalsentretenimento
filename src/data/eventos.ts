@@ -69,33 +69,33 @@ export type Evento = {
 export const EVENTOS: Evento[] = [
   {
     // Varandinha · PRÓXIMA EDIÇÃO (07/12/2026, pedido do Humberto: "ajustar a sessão de próximos eventos para o Varandinha de
-    // domingo"). Todo domingo na Nexus House, a partir das 17h (Humberto, 25 e 28/11). Line-up e ingressos do dia 13 ainda
+    // domingo"). Todo domingo na Nexus Lounge, a partir das 17h (Humberto, 25 e 28/11). Line-up e ingressos do dia 13 ainda
     // não confirmados: a página mostra o estilo e "ingressos em breve" (nada inventado). `serie`: quando passar, as fotos
     // entram como mais uma edição na página da série (/relembre-momentos/varandinha), não como evento separado.
     slug: 'varandinha-13-12', serie: 'varandinha', nome: 'Varandinha', edicao: '2ª edição', data: '2026-12-13', hora: 'a partir das 17h',
-    local: 'Nexus House', endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
+    local: 'Nexus Lounge', endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
     atracoes: [], estilo: 'Sertanejo no pôr do sol · After',
-    resumo: 'Todo domingo na Nexus House: sertanejo no pôr do sol e, depois, o after com eletrônica e funk, no terraço com vista para o centro de Manaus. Gente bonita, música boa e cerveja gelada.',
+    resumo: 'Todo domingo na Nexus Lounge: sertanejo no pôr do sol e, depois, o after com eletrônica e funk, no terraço com vista para o centro de Manaus. Gente bonita, música boa e cerveja gelada.',
     janela: ['2026-12-07', '2026-12-14'], cor: '#B9C6A8', sobreCor: '#24361D',
     ingressosEmBreve: true, instagram: 'https://www.instagram.com/_varandiinha/',
-    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus House'],
-    parceiros: [{ nome: 'Nexus House', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
+    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus Lounge'],
+    parceiros: [{ nome: 'Nexus Lounge', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
     capaImagem: '/eventos/varandinha/proxima-capa', og: '/eventos/varandinha/proxima-og.jpg', cartaoImagem: '/eventos/varandinha/cartao',
     videoDesktop: { video: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-16x9.mp4', capa: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-16x9-capa.webp' },
     videoCelular: { video: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-9x16.mp4', capa: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-9x16-capa.webp' },
   },
   {
-    // Varandinha · 1ª EDIÇÃO EM MANAUS: domingo 06/12/2026, Nexus House (o evento saiu da Cúpulla no fim de novembro). Line-up oficial
+    // Varandinha · 1ª EDIÇÃO EM MANAUS: domingo 06/12/2026, Nexus Lounge (o evento saiu da Cúpulla no fim de novembro). Line-up oficial
     // (Royals Tickets): Jyou Guerra e Ricardo Mendes no sertanejo; DJ Deshawn e DJ Meireles no after. Esta é a página da
     // SÉRIE no Relembre momentos: as fotos de cada edição (src/data/fotos-edicoes.ts) entram aqui, com download.
-    slug: 'varandinha', nome: 'Varandinha', edicao: '1ª edição', data: '2026-12-06', hora: 'a partir das 17h', local: 'Nexus House',
+    slug: 'varandinha', nome: 'Varandinha', edicao: '1ª edição', data: '2026-12-06', hora: 'a partir das 17h', local: 'Nexus Lounge',
     endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
     atracoes: ['Jyou Guerra', 'Ricardo Mendes', 'DJ Deshawn', 'DJ Meireles'],
-    resumo: 'A estreia da Varandinha em Manaus, no terraço da Nexus House: sertanejo no pôr do sol com Jyou Guerra e Ricardo Mendes e o after com DJ Deshawn e DJ Meireles. Encontre a sua foto e baixe com a moldura da Varandinha.',
+    resumo: 'A estreia da Varandinha em Manaus, no terraço da Nexus Lounge: sertanejo no pôr do sol com Jyou Guerra e Ricardo Mendes e o after com DJ Deshawn e DJ Meireles. Encontre a sua foto e baixe com a moldura da Varandinha.',
     janela: ['2026-11-25', '2026-12-06'], palavras: /varandinha|varandiinha/i, cor: '#B9C6A8', sobreCor: '#24361D',
     instagram: 'https://www.instagram.com/_varandiinha/',
-    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus House'],
-    parceiros: [{ nome: 'Nexus House', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
+    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus Lounge'],
+    parceiros: [{ nome: 'Nexus Lounge', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
     capaImagem: '/eventos/varandinha/edicao-01-capa', og: '/eventos/varandinha/relembre-og.jpg', ogRelembre: '/eventos/varandinha/relembre-og.jpg', cartaoImagem: '/eventos/varandinha/cartao',
   },
   {

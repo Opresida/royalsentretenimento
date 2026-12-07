@@ -18,7 +18,7 @@ export type EdicaoFotos = {
 export const FOTOS_EDICOES: Record<string, EdicaoFotos[]> = {
   varandinha: [
     {
-      numero: 1, titulo: '1ª edição', data: '2026-12-06', local: 'Nexus House',
+      numero: 1, titulo: '1ª edição', data: '2026-12-06', local: 'Nexus Lounge',
       atracoes: ['Jyou Guerra', 'Ricardo Mendes', 'DJ Deshawn', 'DJ Meireles'],
       fotografo: { nome: '@levifilmando', instagram: 'levifilmando' },
       fotos: varandinha01,

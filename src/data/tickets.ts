@@ -86,17 +86,17 @@ export type EventoTicket = {
 };
 
 export const EVENTOS_TICKETS: Record<string, EventoTicket> = {
-  // Varandinha na Nexus House: estreia domingo 06/12/2026, a partir das 17h, e depois todo domingo (Humberto, 28/11).
+  // Varandinha na Nexus Lounge: estreia domingo 06/12/2026, a partir das 17h, e depois todo domingo (Humberto, 28/11).
   varandinha: {
     slug: 'varandinha',
     nome: 'Varandinha',
     data: '2026-12-06',
     diaSemana: 'Domingo',
     abertura: 'a partir das 17h',
-    local: 'Nexus House',
+    local: 'Nexus Lounge',
     endereco: 'R. Monsenhor Coutinho, 246 – Centro',
     cidade: 'Manaus',
-    recorrencia: 'Todo domingo na Nexus House',
+    recorrencia: 'Todo domingo na Nexus Lounge',
     lineup: [
       { grupo: 'Sertanejo', nomes: ['Jyou Guerra', 'Ricardo Mendes'] },
       { grupo: 'After', nomes: ['DJ Deshawn', 'DJ Meireles'] },
@@ -116,7 +116,7 @@ export const EVENTOS_TICKETS: Record<string, EventoTicket> = {
       desktopPequeno: '/eventos/varandinha/checkout/hero-desktop-1440.webp',
       celular: '/eventos/varandinha/checkout/hero-celular-1080.webp',
       celularPequeno: '/eventos/varandinha/checkout/hero-celular-720.webp',
-      alt: 'Varandinha, todo domingo na Nexus House. Domingo, 06 de dezembro: Ricardo Mendes e Jyou Guerra no sertanejo; after com DJ Deshawn e DJ Meireles.',
+      alt: 'Varandinha, todo domingo na Nexus Lounge. Domingo, 06 de dezembro: Ricardo Mendes e Jyou Guerra no sertanejo; after com DJ Deshawn e DJ Meireles.',
     },
     og: '/eventos/varandinha/checkout/og.jpg',
   },
