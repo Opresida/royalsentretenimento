@@ -1,6 +1,6 @@
 'use client';
 // Lançamento de custo ou receita. Pensado para o celular no meio do evento: valor grande, categoria em um toque,
-// comprovante opcional (câmera ou arquivo). Foto é reduzida no próprio aparelho antes de subir (máx. 1600 px, JPEG).
+// comprovantes opcionais, quantos precisar (câmera ou arquivo; 07/12/2026: vários no mesmo lançamento). Foto é reduzida no próprio aparelho antes de subir (máx. 1600 px, JPEG).
 import { useActionState, useRef, useState } from 'react';
 import { salvarLancamento, type Estado } from '@/app/painel/_financeiro/acoes';
 import { lerNumero, qtdTxt, reais, totalUnidade, unitTxt } from '@/lib/financeiro/dinheiro';
@@ -9,7 +9,7 @@ import { Arquivo, Camera, Clipe } from './icones';
 type Inicial = {
   id?: number; tipo: 'custo' | 'receita'; descricao?: string; categoria?: string; valor?: string; quitado?: boolean;
   quantidade?: string; valorUnitario?: string; // preenchidos = lançamento por unidade
-  data: string; vencimento?: string | null; mostrarAoSocio?: boolean; comprovante?: { id: number; nome: string } | null;
+  data: string; vencimento?: string | null; mostrarAoSocio?: boolean; comprovantes?: { id: number; nome: string }[];
 };
 
 export async function reduzirFoto(f: File): Promise<File> {
@@ -35,8 +35,10 @@ export function FormLancamento({ eventoId, eventoNome, categorias, inicial, soci
   const lista = categorias[tipo];
   const catInicial = inicial.categoria && !lista.includes(inicial.categoria) ? 'outra' : (inicial.categoria ?? lista[0]);
   const [cat, setCat] = useState(catInicial);
-  const [arquivo, setArquivo] = useState<string | null>(null);
+  // arquivos novos escolhidos nesta tela: somam aos que o lançamento já tem (câmera várias vezes, ou vários de uma vez)
+  const [novos, setNovos] = useState<File[]>([]);
   const campoArq = useRef<HTMLInputElement>(null);
+  const jaTem = inicial.comprovantes ?? [];
   // por unidade: valor unitário × quantidade, total na hora (o servidor recalcula ao salvar)
   const [modo, setModo] = useState<'total' | 'unidade'>(inicial.quantidade && inicial.valorUnitario ? 'unidade' : 'total');
   const [unit, setUnit] = useState(inicial.valorUnitario ?? '');
@@ -44,14 +46,21 @@ export function FormLancamento({ eventoId, eventoNome, categorias, inicial, soci
   const u = lerNumero(unit), q = lerNumero(qtd);
   const totalOk = Number.isFinite(u) && u > 0 && Number.isFinite(q) && q > 0;
 
-  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0];
-    if (!f) return;
-    const menor = await reduzirFoto(f);
-    const dt = new DataTransfer(); dt.items.add(menor);
+  // o campo que vai no formulário (name="comprovante") é escondido e recebe a lista inteira a cada mudança
+  function aplicar(lista: File[]) {
+    const dt = new DataTransfer(); lista.forEach((f) => dt.items.add(f));
     if (campoArq.current) campoArq.current.files = dt.files;
-    setArquivo(`${menor.name} · ${(menor.size / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+    setNovos(lista);
   }
+  async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
+    const escolhidos = [...(e.target.files ?? [])];
+    e.target.value = ''; // deixa escolher o mesmo arquivo de novo / tirar outra foto
+    if (!escolhidos.length) return;
+    const menores = await Promise.all(escolhidos.map(reduzirFoto));
+    aplicar([...novos, ...menores]);
+  }
+  const mb = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+  const totalNovos = novos.reduce((t, f) => t + f.size, 0);
 
   return (
     <form action={acao} className="fin-form">
@@ -119,25 +128,42 @@ export function FormLancamento({ eventoId, eventoNome, categorias, inicial, soci
 
       <div className="fin-anexo">
         <Clipe className="" />
-        <b>Anexar comprovante</b>
-        <small>opcional · foto, PDF ou print (até 4 MB)</small>
-        {inicial.comprovante && !arquivo ? (
-          <span className="fin-anexo__arquivo">Já tem: <a href={`/painel/financeiro/comprovante/${inicial.comprovante.id}`} target="_blank" rel="noreferrer">{inicial.comprovante.nome}</a></span>
+        <b>{jaTem.length || novos.length ? 'Comprovantes' : 'Anexar comprovantes'}</b>
+        <small>opcional · foto, PDF ou print · pode anexar vários (até 4 MB por envio)</small>
+        {jaTem.length ? (
+          <ul className="fin-anexo__lista" aria-label="Comprovantes já anexados">
+            {jaTem.map((c, i) => (
+              <li key={c.id} className="fin-anexo__arquivo">
+                <a href={`/painel/financeiro/comprovante/${c.id}`} target="_blank" rel="noreferrer">{i + 1}. {c.nome}</a>
+                <label className="fin-check" style={{ fontSize: 13 }}><input type="checkbox" name="removerComprovante" value={c.id} />remover</label>
+              </li>
+            ))}
+          </ul>
         ) : null}
-        {arquivo ? <span className="fin-anexo__arquivo">{arquivo}</span> : null}
-        <input ref={campoArq} type="file" name="comprovante" accept="image/*,application/pdf" hidden onChange={escolher} id="arq" />
+        {novos.length ? (
+          <ul className="fin-anexo__lista" aria-label="Comprovantes novos">
+            {novos.map((f, i) => (
+              <li key={`${f.name}-${i}`} className="fin-anexo__arquivo">
+                <span>{f.name} · {mb(f.size)}</span>
+                <button type="button" className="fin-mini" onClick={() => aplicar(novos.filter((_, j) => j !== i))} aria-label={`Tirar ${f.name}`}>tirar</button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {totalNovos > 4 * 1024 * 1024 ? <p className="fin-aviso fin-aviso--erro" role="alert">Os novos somam {mb(totalNovos)}: passa de 4 MB. Salve com parte deles e adicione o resto depois, editando o lançamento.</p> : null}
+        <input ref={campoArq} type="file" name="comprovante" multiple hidden tabIndex={-1} aria-hidden />
+        <input type="file" accept="image/*,application/pdf" multiple hidden onChange={escolher} id="arq" />
         <input type="file" accept="image/*" capture="environment" hidden onChange={escolher} id="cam" />
         <div className="fin-anexo__botoes">
-          <label htmlFor="cam" className="fin-mini"><Camera />Câmera</label>
-          <label htmlFor="arq" className="fin-mini"><Arquivo />Arquivo</label>
+          <label htmlFor="cam" className="fin-mini"><Camera />{jaTem.length || novos.length ? 'Mais uma foto' : 'Câmera'}</label>
+          <label htmlFor="arq" className="fin-mini"><Arquivo />{jaTem.length || novos.length ? 'Mais arquivos' : 'Arquivos'}</label>
         </div>
-        {inicial.comprovante ? <label className="fin-check" style={{ fontSize: 13 }}><input type="checkbox" name="removerComprovante" />Remover o comprovante atual</label> : null}
       </div>
 
       {socios ? (
         <label className="fin-check">
           <input type="checkbox" name="mostrarAoSocio" defaultChecked={inicial.mostrarAoSocio} />
-          <span>Mostrar o comprovante aos sócios<small>O lançamento aparece para eles de qualquer jeito; você escolhe se o comprovante também aparece.</small></span>
+          <span>Mostrar os comprovantes aos sócios<small>O lançamento aparece para eles de qualquer jeito; você escolhe se os comprovantes também aparecem.</small></span>
         </label>
       ) : null}
 

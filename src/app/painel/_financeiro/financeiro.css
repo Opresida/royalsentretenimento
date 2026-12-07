@@ -199,6 +199,12 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .fin-anexo small { color: var(--text-muted); font-size: 12px; }
 .fin-anexo__botoes { display: flex; gap: 8px; }
 .fin-anexo__arquivo { color: var(--verde); font-size: 14px; overflow-wrap: anywhere; }
+.fin-anexo__lista { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 6px; }
+.fin-anexo__lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; text-align: left; border: 1px solid var(--border-default); padding: 8px 10px; }
+.fin-anexo__lista li > a, .fin-anexo__lista li > span { min-width: 0; overflow-wrap: anywhere; }
+.fin-anexo__lista .fin-check { flex: none; }
+.fin-clips { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fin-clip--n { min-width: 24px; justify-content: center; border: 1px solid var(--border-default); padding: 0 6px; }
 .fin-salvar { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 5; padding: 12px 0 0; background: linear-gradient(to top, var(--surface-page) 70%, transparent); }
 @media (min-width: 1024px) { .fin-salvar { position: static; background: none; } }
 .fin-salvar .botao { width: 100%; height: 56px; }

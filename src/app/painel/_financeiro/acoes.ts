@@ -16,6 +16,8 @@ export type Estado = { erro?: string; ok?: string } | null;
 const txt = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 const dataOk = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const MAX_ARQUIVO = 4 * 1024 * 1024;
+const MAX_ENVIO = 4 * 1024 * 1024; // vários comprovantes no mesmo envio: a Vercel recusa corpo acima de ~4,5 MB
+const MAX_COMPROVANTES = 10;
 
 async function registrar(admin: Admin, eventoId: number | null, acao: string, detalhe?: unknown) {
   const db = await getDb();
@@ -102,7 +104,7 @@ export async function excluirEvento(f: FormData) {
   const id = Number(txt(f, 'id'));
   if (txt(f, 'confirmar').toUpperCase() !== 'EXCLUIR') redirect(`/painel/financeiro/eventos/${id}/editar?erro=confirmar`);
   const db = await getDb();
-  const comps = (await db.select({ c: finLancamentos.comprovanteId }).from(finLancamentos).where(eq(finLancamentos.eventoId, id))).map((x) => x.c).filter((x): x is number => !!x);
+  const comps = (await db.select({ c: finLancamentos.comprovanteId, e: finLancamentos.comprovantesExtras }).from(finLancamentos).where(eq(finLancamentos.eventoId, id))).flatMap((x) => [x.c, ...(x.e ?? [])]).filter((x): x is number => !!x);
   const compsUnicos = [...new Set(comps)];
   await db.delete(finLancamentos).where(eq(finLancamentos.origemEventoId, id));
   await db.delete(finEventos).where(eq(finEventos.id, id)); // lançamentos e sócios vão junto (cascade)
@@ -151,21 +153,28 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
     if (anterior.eventoId && !(await eventoAberto(anterior.eventoId))) return { erro: 'Este evento está fechado. Reabra para editar.' };
   }
 
-  let comprovanteId = anterior?.comprovanteId ?? null;
-  const arq = f.get('comprovante');
-  if (arq instanceof File && arq.size > 0) {
-    if (arq.size > MAX_ARQUIVO) return { erro: 'O comprovante passa de 4 MB. Mande uma foto ou um PDF menor.' };
-    if (!/^image\/(jpeg|png|webp|heic|heif|gif)$|^application\/pdf$/.test(arq.type)) return { erro: 'O comprovante precisa ser foto (JPG, PNG, WEBP, HEIC) ou PDF.' };
-    const dados = Buffer.from(await arq.arrayBuffer()).toString('base64');
-    const [c] = await db.insert(finComprovantes).values({ nome: arq.name || 'comprovante', mime: arq.type, tamanho: arq.size, dados }).returning({ id: finComprovantes.id });
-    await apagarComprovanteSeSolto(comprovanteId, id ?? undefined);
-    comprovanteId = c.id;
-  } else if (f.get('removerComprovante') === 'on' && comprovanteId) {
-    await apagarComprovanteSeSolto(comprovanteId, id ?? undefined);
-    comprovanteId = null;
+  // Comprovantes (vários por lançamento, 07/12/2026): o 1º fica em comprovanteId, os outros em comprovantesExtras.
+  // Arquivo novo SOMA aos que já existem; para tirar um, marca "remover" nele. Valida tudo antes de gravar qualquer arquivo.
+  const novos = f.getAll('comprovante').filter((a): a is File => a instanceof File && a.size > 0);
+  if (novos.length > MAX_COMPROVANTES) return { erro: `Mande até ${MAX_COMPROVANTES} comprovantes de uma vez.` };
+  for (const a of novos) {
+    if (a.size > MAX_ARQUIVO) return { erro: `O comprovante "${a.name}" passa de 4 MB. Mande uma foto ou um PDF menor.` };
+    if (!/^image\/(jpeg|png|webp|heic|heif|gif)$|^application\/pdf$/.test(a.type)) return { erro: `"${a.name}" precisa ser foto (JPG, PNG, WEBP, HEIC) ou PDF.` };
   }
+  if (novos.reduce((t, a) => t + a.size, 0) > MAX_ENVIO) return { erro: 'Os comprovantes juntos passam de 4 MB. Salve com parte deles e adicione o resto editando o lançamento.' };
+  const remover = new Set(f.getAll('removerComprovante').map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0));
+  const atuais = [anterior?.comprovanteId ?? null, ...(anterior?.comprovantesExtras ?? [])].filter((x): x is number => !!x);
+  const ficam = atuais.filter((c) => !remover.has(c));
+  for (const a of novos) {
+    const dados = Buffer.from(await a.arrayBuffer()).toString('base64');
+    const [c] = await db.insert(finComprovantes).values({ nome: a.name || 'comprovante', mime: a.type, tamanho: a.size, dados }).returning({ id: finComprovantes.id });
+    ficam.push(c.id);
+  }
+  const removidos = atuais.filter((c) => remover.has(c));
+  const comprovanteId = ficam[0] ?? null;
+  const comprovantesExtras = ficam.slice(1);
 
-  const valores = { eventoId, tipo, descricao, categoria, valor, quantidade, valorUnitario, quitado, data, vencimento: quitado ? null : vencimento, comprovanteId, mostrarAoSocio, atualizadoEm: new Date() };
+  const valores = { eventoId, tipo, descricao, categoria, valor, quantidade, valorUnitario, quitado, data, vencimento: quitado ? null : vencimento, comprovanteId, comprovantesExtras, mostrarAoSocio, atualizadoEm: new Date() };
   if (id) {
     await db.update(finLancamentos).set(valores).where(eq(finLancamentos.id, id));
     await registrar(admin, eventoId, 'lancamento_editado', { id, descricao, de: anterior ? reais(anterior.valor) : null, para: reais(valor), tipo });
@@ -173,6 +182,8 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
     const [n] = await db.insert(finLancamentos).values({ ...valores, criadoPor: admin.id }).returning({ id: finLancamentos.id });
     await registrar(admin, eventoId, 'lancamento_criado', { id: n.id, descricao, valor: reais(valor), tipo });
   }
+  // o 1º comprovante pode ter vindo de uma importação (dividido com outros lançamentos): só apaga se ninguém mais usa
+  for (const c of removidos) await apagarComprovanteSeSolto(c, id ?? undefined);
   atualizar(eventoId);
   redirect(eventoId ? `/painel/financeiro/eventos/${eventoId}?aba=${tipo === 'receita' ? 'receitas' : 'custos'}&salvo=1` : '/painel/financeiro?salvo=1');
 }
@@ -191,6 +202,7 @@ export async function excluirLancamento(f: FormData) {
   if (l.origem === 'bar_consignado') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=bar#fechamento-bar`);
   await db.delete(finLancamentos).where(eq(finLancamentos.id, id));
   await apagarComprovanteSeSolto(l.comprovanteId);
+  if (l.comprovantesExtras?.length) await db.delete(finComprovantes).where(inArray(finComprovantes.id, l.comprovantesExtras));
   await registrar(admin, l.eventoId, 'lancamento_excluido', { id, descricao: l.descricao, valor: reais(l.valor), tipo: l.tipo });
   atualizar(l.eventoId);
   redirect(l.eventoId ? `/painel/financeiro/eventos/${l.eventoId}?aba=${l.tipo === 'receita' ? 'receitas' : 'custos'}` : '/painel/financeiro');

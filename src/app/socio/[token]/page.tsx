@@ -121,7 +121,14 @@ export default async function AreaDoSocio({ params, searchParams }: { params: Pr
                     <span className="fin-item__meta" style={{ display: 'flex' }}>
                       <span>{dataCurta(l.data)}</span><span className="fin-cat">{l.categoria}</span>
                       {!l.quitado ? <span className="ambar">{l.tipo === 'custo' ? 'A pagar' : 'A receber'}</span> : null}
-                      {l.comprovanteId && l.mostrarAoSocio ? <a className="fin-clip ouro" href={`/socio/${token}/comprovante/${l.id}`} target="_blank" rel="noreferrer"><Clipe />Ver comprovante</a> : null}
+                      {l.comprovanteId && l.mostrarAoSocio ? (
+                        <span className="fin-clips">
+                          <a className="fin-clip ouro" href={`/socio/${token}/comprovante/${l.id}`} target="_blank" rel="noreferrer"><Clipe />{l.comprovantesExtras?.length ? `Ver comprovantes (${l.comprovantesExtras.length + 1})` : 'Ver comprovante'}</a>
+                          {(l.comprovantesExtras ?? []).map((_, i) => (
+                            <a key={i} className="fin-clip fin-clip--n ouro" href={`/socio/${token}/comprovante/${l.id}?n=${i + 2}`} target="_blank" rel="noreferrer" title={`Comprovante ${i + 2}`}>{i + 2}</a>
+                          ))}
+                        </span>
+                      ) : null}
                     </span>
                   </li>
                 ))}

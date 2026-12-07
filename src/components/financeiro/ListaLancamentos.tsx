@@ -33,11 +33,16 @@ export function ListaLancamentos({ lancs, vazio, socios, travado }: { lancs: Fin
                 <span>
                   {l.comprovanteId ? (
                     <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <a className="fin-clip" href={`/painel/financeiro/comprovante/${l.comprovanteId}`} target="_blank" rel="noreferrer"><Clipe />ver</a>
+                      <span className="fin-clips">
+                        <a className="fin-clip" href={`/painel/financeiro/comprovante/${l.comprovanteId}`} target="_blank" rel="noreferrer" title={l.comprovantesExtras?.length ? `Comprovante 1 de ${l.comprovantesExtras.length + 1}` : undefined}><Clipe />ver</a>
+                        {(l.comprovantesExtras ?? []).map((c, i) => (
+                          <a key={c} className="fin-clip fin-clip--n" href={`/painel/financeiro/comprovante/${c}`} target="_blank" rel="noreferrer" title={`Comprovante ${i + 2} de ${l.comprovantesExtras.length + 1}`}>{i + 2}</a>
+                        ))}
+                      </span>
                       {socios ? (
                         <form action={alternarMostrar} style={{ display: 'inline' }}>
                           <input type="hidden" name="id" value={l.id} />
-                          <button className={`fin-olho ${l.mostrarAoSocio ? 'fin-olho--on' : ''}`} title={l.mostrarAoSocio ? 'Os sócios veem este comprovante. Toque para esconder.' : 'Escondido dos sócios. Toque para mostrar.'}>
+                          <button className={`fin-olho ${l.mostrarAoSocio ? 'fin-olho--on' : ''}`} title={l.mostrarAoSocio ? `Os sócios veem ${l.comprovantesExtras?.length ? 'estes comprovantes' : 'este comprovante'}. Toque para esconder.` : 'Escondido dos sócios. Toque para mostrar.'}>
                             {l.mostrarAoSocio ? <Olho /> : <OlhoFechado />}{l.mostrarAoSocio ? 'sócios veem' : 'oculto'}
                           </button>
                         </form>

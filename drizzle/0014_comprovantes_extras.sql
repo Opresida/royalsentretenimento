@@ -1,0 +1,1 @@
+ALTER TABLE "fin_lancamentos" ADD COLUMN "comprovantes_extras" jsonb DEFAULT '[]'::jsonb NOT NULL;

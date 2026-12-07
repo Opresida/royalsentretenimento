@@ -29,7 +29,7 @@ export default async function Lancar({ searchParams }: { searchParams: Promise<{
   if (sp.id) {
     const r = await lerLancamento(Number(sp.id));
     if (!r) notFound();
-    const { l, comprovante } = r;
+    const { l, comprovantes } = r;
     if (l.origem === 'royals_tickets') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=ingressos`);
     if (l.origem === 'promoters') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=promoters#fechamento`);
     if (l.origem === 'bonus') redirect('/painel/bonus?aba=historico');
@@ -43,12 +43,12 @@ export default async function Lancar({ searchParams }: { searchParams: Promise<{
         <p className="fin-trilha">{ev ? <><Link href={`/painel/financeiro/eventos/${ev.ev.id}`}>{ev.ev.nome}</Link> / Editar lançamento</> : <><Link href="/painel/financeiro">Caixa Royals</Link> / Editar lançamento</>}</p>
         <h1 className="fin-titulo" style={{ marginBottom: 20 }}>Editar lançamento</h1>
         <FormLancamento eventoId={l.eventoId} eventoNome={ev?.ev.nome ?? 'Caixa Royals'} categorias={cats} socios={!!ev?.socios.length}
-          inicial={{ id: l.id, tipo: l.tipo as 'custo' | 'receita', descricao: l.descricao, categoria: l.categoria, valor: (l.valor / 100).toFixed(2).replace('.', ','), quantidade: virgula(l.quantidade), valorUnitario: virgula(l.valorUnitario), quitado: l.quitado, data: l.data, vencimento: l.vencimento, mostrarAoSocio: l.mostrarAoSocio, comprovante }} />
+          inicial={{ id: l.id, tipo: l.tipo as 'custo' | 'receita', descricao: l.descricao, categoria: l.categoria, valor: (l.valor / 100).toFixed(2).replace('.', ','), quantidade: virgula(l.quantidade), valorUnitario: virgula(l.valorUnitario), quitado: l.quitado, data: l.data, vencimento: l.vencimento, mostrarAoSocio: l.mostrarAoSocio, comprovantes }} />
         <details className="fin-detalhes" style={{ marginTop: 32, maxWidth: 640 }}>
           <summary className="fin-mini fin-mini--perigo">Excluir lançamento</summary>
           <form action={excluirLancamento} style={{ marginTop: 12 }}>
             <input type="hidden" name="id" value={l.id} />
-            <p className="fin-sub" style={{ marginBottom: 10 }}>O lançamento e o comprovante dele somem. Fica registrado no histórico do evento.</p>
+            <p className="fin-sub" style={{ marginBottom: 10 }}>O lançamento e os comprovantes dele somem. Fica registrado no histórico do evento.</p>
             <button className="fin-mini fin-mini--perigo">Confirmar exclusão</button>
           </form>
         </details>

@@ -1,5 +1,5 @@
 // Leituras do Financeiro (só servidor). As contas saem de calculo.ts.
-import { and, asc, desc, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
 import { calcular, type Conta } from './calculo';
 
@@ -43,13 +43,12 @@ export async function lerLancamento(id: number) {
   const db = await getDb();
   const [l] = await db.select().from(finLancamentos).where(eq(finLancamentos.id, id)).limit(1);
   if (!l) return null;
-  let comprovante: { id: number; nome: string; mime: string; tamanho: number } | null = null;
-  if (l.comprovanteId) {
-    const [c] = await db.select({ id: schema.finComprovantes.id, nome: schema.finComprovantes.nome, mime: schema.finComprovantes.mime, tamanho: schema.finComprovantes.tamanho })
-      .from(schema.finComprovantes).where(eq(schema.finComprovantes.id, l.comprovanteId)).limit(1);
-    comprovante = c ?? null;
-  }
-  return { l, comprovante };
+  // todos os comprovantes do lançamento, na ordem: o principal e depois os extras
+  const ids = [l.comprovanteId, ...(l.comprovantesExtras ?? [])].filter((x): x is number => !!x);
+  const achados = ids.length ? await db.select({ id: schema.finComprovantes.id, nome: schema.finComprovantes.nome, mime: schema.finComprovantes.mime, tamanho: schema.finComprovantes.tamanho })
+    .from(schema.finComprovantes).where(inArray(schema.finComprovantes.id, ids)) : [];
+  const comprovantes = ids.map((i) => achados.find((c) => c.id === i)).filter((c): c is (typeof achados)[number] => !!c);
+  return { l, comprovantes };
 }
 
 export async function socioPorToken(token: string) {

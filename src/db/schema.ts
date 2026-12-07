@@ -120,6 +120,9 @@ export const finLancamentos = pgTable('fin_lancamentos', {
   data: text('data').notNull(), // AAAA-MM-DD
   vencimento: text('vencimento'),
   comprovanteId: integer('comprovante_id').references(() => finComprovantes.id, { onDelete: 'set null' }),
+  // comprovantes a mais do mesmo lançamento (07/12/2026): o 1º fica em comprovanteId, os outros aqui, na ordem em que entraram.
+  // Só lançamento manual usa; nunca são divididos com outro lançamento, então apagam junto com ele.
+  comprovantesExtras: jsonb('comprovantes_extras').notNull().$type<number[]>().default([]),
   mostrarAoSocio: boolean('mostrar_ao_socio').notNull().default(false),
   origem: text('origem').notNull().default('manual'),
   origemEventoId: integer('origem_evento_id'),

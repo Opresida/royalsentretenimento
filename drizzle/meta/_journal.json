@@ -99,6 +99,13 @@
       "when": 1796560544880,
       "tag": "0013_bar_cardapio",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796678288698,
+      "tag": "0014_comprovantes_extras",
+      "breakpoints": true
     }
   ]
 }
