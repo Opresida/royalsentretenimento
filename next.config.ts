@@ -4,6 +4,8 @@ import { SLUGS_TICKETS } from './src/data/tickets';
 const nextConfig: NextConfig = {
   // PGlite (banco local de desenvolvimento do Financeiro) carrega WASM do disco; não pode ser empacotado.
   serverExternalPackages: ['@electric-sql/pglite'],
+  // testes no navegador automatizado (Playwright) abrem o dev em 127.0.0.2: localhost tem zoom salvo no perfil (só dev)
+  allowedDevOrigins: ['127.0.0.2'],
   // Financeiro: o comprovante (foto já reduzida no celular ou PDF até 4 MB) vai junto do formulário do lançamento.
   experimental: { serverActions: { bodySizeLimit: '5mb' } },
   async redirects() {

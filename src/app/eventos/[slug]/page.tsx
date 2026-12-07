@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { PaginaEvento } from '@/components/PaginaEvento';
-import { capaDoEvento, dataExtensa, evento, nomeCompleto, passados, proximos } from '@/lib/acervo';
+import { capaDoEvento, dataExtensa, evento, hojeManaus, nomeCompleto, passados, proximos } from '@/lib/acervo';
 import { SITE_URL } from '@/lib/site';
 
 // Só os próximos eventos moram em /eventos; uma edição que já passou vai para /relembre-momentos.
@@ -22,6 +22,7 @@ export default async function PaginaProximo({ params }: { params: Promise<{ slug
   const e = evento(slug);
   if (!e) notFound();
   if (passados().some((x) => x.slug === slug)) permanentRedirect(`/relembre-momentos/${slug}`);
+  if (e.serie && e.data < hojeManaus()) permanentRedirect(`/relembre-momentos/${e.serie}`);
   const ld = {
     '@context': 'https://schema.org', '@type': 'MusicEvent', name: nomeCompleto(e), startDate: e.data,
     eventStatus: 'https://schema.org/EventScheduled', eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',

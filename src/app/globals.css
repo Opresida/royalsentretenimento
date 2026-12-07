@@ -797,3 +797,25 @@ html.abertura-ativa { overflow: hidden; }
 .hero--casting .hero__midia--celular video, .hero--casting .hero__midia--celular img { object-position: 50% 0%; }
 .hero__titulo-casting > .sobe { display: block; }
 @media (min-width: 600px) { .hero__titulo-casting { font-size: clamp(34px, min(6.4vw, 9svh), 80px); } }
+
+/* ——— Fotos das edições com download (Relembre momentos, 07/12/2026) ——— */
+.fotos-ed__cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--space-2) var(--space-6); margin-bottom: var(--space-6); }
+.fotos-ed__info { font-size: 14px; color: var(--text-secondary); }
+.fotos-ed__info a { color: var(--text-primary); text-decoration: underline; text-underline-offset: 3px; }
+.fotos-ed__item { position: relative; }
+.fotos-ed__baixar-rapido { position: absolute; right: 10px; bottom: 10px; z-index: 2; width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 0; cursor: pointer; background: var(--event-accent, var(--accent)); color: var(--event-on-accent, #050505); opacity: .92; transition: transform var(--dur-ui) var(--ease-enter), opacity var(--dur-ui) linear; }
+.fotos-ed__baixar-rapido:hover { opacity: 1; transform: translateY(-2px); }
+.fotos-ed__acoes { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center; }
+.fotos-ed__acoes .botao { cursor: pointer; font: inherit; }
+.fotos-ed__convite-fundo { z-index: 110; }
+.fotos-ed__convite { max-width: 520px; gap: var(--space-5); padding: clamp(24px, 5vw, 44px); border-top-color: var(--event-accent, var(--accent)); }
+.fotos-ed__convite-fechar { position: absolute; top: 12px; right: 12px; }
+.fotos-ed__convite-dados { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin: 0; padding: var(--space-4) 0; border-top: 1px solid var(--border-subtle); border-bottom: 1px solid var(--border-subtle); }
+.fotos-ed__convite-dados dt { font-size: 11px; font-weight: var(--weight-bold); letter-spacing: .2em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px; }
+.fotos-ed__convite-dados dd { margin: 0; font-weight: var(--weight-bold); display: flex; flex-direction: column; gap: 4px; }
+.fotos-ed__convite-dados dd span { font-weight: 400; font-size: 14px; color: var(--text-secondary); }
+@media (max-width: 480px) { .fotos-ed__convite-dados { grid-template-columns: 1fr; } }
+.fotos-ed__continuar { align-self: flex-start; padding: 0; background: none; border: 0; cursor: pointer; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-muted); text-decoration: underline; text-underline-offset: 4px; }
+.fotos-ed__aviso { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 120; display: flex; gap: var(--space-4); align-items: center; padding: 14px 18px; background: var(--surface-card); border-top: var(--border-rule) solid var(--event-accent, var(--accent)); box-shadow: var(--shadow-overlay); font-size: 14px; width: max-content; max-width: calc(100vw - 32px); }
+.fotos-ed__aviso a { color: var(--event-accent, var(--accent)); font-weight: var(--weight-bold); white-space: nowrap; }
+.fotos-ed__convite > .rotulo-texto { padding-right: 52px; }

@@ -45,7 +45,8 @@ export function hojeManaus() {
   return new Date(Date.now() - 4 * 3600 * 1000).toISOString().slice(0, 10);
 }
 export const proximos = () => EVENTOS.filter((e) => e.data >= hojeManaus()).sort((a, b) => a.data.localeCompare(b.data));
-export const passados = () => EVENTOS.filter((e) => e.data < hojeManaus()).sort((a, b) => b.data.localeCompare(a.data));
+/** Passados no Relembre momentos. Edições de uma série (`serie`) ficam de fora: as fotos delas entram na página da série. */
+export const passados = () => EVENTOS.filter((e) => e.data < hojeManaus() && !e.serie).sort((a, b) => b.data.localeCompare(a.data));
 
 /** Mídia de capa do evento: a do post fixado em `capa`, senão a imagem do post mais curtido da janela. */
 export function capaDoEvento(e: Evento): Midia | undefined {

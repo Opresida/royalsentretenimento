@@ -6,10 +6,10 @@ import { usePathname } from 'next/navigation';
  *  "Ingressos") estão na tela, para não cobri-los, e volta assim que a pessoa rola para baixo. Sem esses botões na
  *  página, fica sempre. Na página de OUTRO evento (ex.: /eventos/varandinha) não aparece: venderia um evento por cima
  *  da página de outro. */
-export function BarraFixa({ children, estilo, slug }: { children: React.ReactNode; estilo?: React.CSSProperties; slug?: string }) {
+export function BarraFixa({ children, estilo, slug, serie }: { children: React.ReactNode; estilo?: React.CSSProperties; slug?: string; serie?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const caminho = usePathname();
-  const outroEvento = !!slug && /^\/(eventos|relembre-momentos)\/[^/]+/.test(caminho) && !caminho.split('/').includes(slug);
+  const outroEvento = !!slug && /^\/(eventos|relembre-momentos)\/[^/]+/.test(caminho) && !caminho.split('/').some((p) => p === slug || (!!serie && p === serie)); // a página da série (fotos das edições) é do mesmo evento
   useEffect(() => {
     const barra = ref.current;
     if (!barra) return;

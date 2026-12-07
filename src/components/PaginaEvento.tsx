@@ -1,11 +1,13 @@
 import type { Evento } from '@/data/eventos';
-import { capaDoEvento, dataCurta, dataExtensa, destaqueDoEvento, diaSemana, midiasDoEvento, nomeCompleto, passados, ano } from '@/lib/acervo';
+import { FOTOS_EDICOES } from '@/data/fotos-edicoes';
+import { capaDoEvento, dataCurta, dataExtensa, destaqueDoEvento, diaSemana, midiasDoEvento, nomeCompleto, passados, proximos, ano } from '@/lib/acervo';
 import { itensGaleria } from '@/lib/galeria';
 import { Botao } from './Botao';
 import { BotaoSom } from './BotaoSom';
 import { CabecalhoSecao } from './CabecalhoSecao';
 import { CartaoEvento } from './CartaoEvento';
 import { Galeria } from './Galeria';
+import { GaleriaEdicoes, type ConviteProxima } from './GaleriaEdicoes';
 import { Assinatura } from './Marca';
 import { Regua } from './Regua';
 import { Revela } from './Revela';
@@ -21,6 +23,16 @@ export function PaginaEvento({ e, passado }: { e: Evento; passado: boolean }) {
   const videos = midias.filter((m) => m.tipo !== 'imagem');
   const estilo = e.cor ? ({ '--event-accent': e.cor, '--event-on-accent': e.sobreCor ?? '#050505' } as React.CSSProperties) : undefined;
   const celular = passado ? undefined : e.videoCelular;
+  // fotos das edições para baixar (eventos recorrentes) + convite para a próxima edição da série
+  const edicoes = passado ? FOTOS_EDICOES[e.slug] : undefined;
+  const proxima = edicoes ? proximos().find((x) => x.serie === e.slug || x.slug === e.slug) : undefined;
+  const convite: ConviteProxima | undefined = proxima ? {
+    titulo: proxima.nome,
+    quando: `${diaSemana(proxima.data)[0].toUpperCase()}${diaSemana(proxima.data).slice(1)}, ${dataCurta(proxima.data)} · ${proxima.hora ?? ''}`.replace(/ · $/, ''),
+    onde: proxima.local ?? proxima.cidade, endereco: proxima.endereco,
+    href: proxima.ingressos ?? `/eventos/${proxima.slug}`, externo: !!proxima.ingressos,
+    cta: proxima.ingressos ? 'Garantir meu ingresso' : 'Ver a próxima edição', instagram: proxima.instagram,
+  } : undefined;
   const outras = passados().filter((x) => x.slug !== e.slug && (x.nome === e.nome || x.atracoes.some((a) => e.atracoes.includes(a)))).slice(0, 3);
 
   return (
@@ -28,12 +40,18 @@ export function PaginaEvento({ e, passado }: { e: Evento; passado: boolean }) {
       <section className={`hero evento-topo ${!passado && e.videoDesktop ? 'hero--lateral' : ''}`}>
         {capa && <VideoTopo video={passado ? undefined : reel?.video} capa={reel?.g ?? capa.g} desktop={passado ? undefined : e.videoDesktop} celular={celular} />}
         <Revela className="container hero__conteudo">
-          <span className="surge"><span className={`tag ${passado ? '' : 'tag--evento'}`}>{passado ? `Edição de ${ano(e.data)}` : 'Próximo evento'}</span></span>
+          <span className="surge"><span className={`tag ${passado ? '' : 'tag--evento'}`}>{passado ? (edicoes ? (edicoes.length > 1 ? `${edicoes.length} edições` : `${e.edicao ?? 'Edição'} · ${dataCurta(e.data)}.${ano(e.data)}`) : `Edição de ${ano(e.data)}`) : 'Próximo evento'}</span></span>
           {e.logo
             // eslint-disable-next-line @next/next/no-img-element
             ? <h1 className="surge" style={{ margin: 0 }}><img className="hero__logo-evento" src={e.logo} alt={nomeCompleto(e)} /></h1>
             : <h1 className="display"><span className="sobe"><span>{e.nome}</span></span>{e.edicao && <span className="sobe"><span className="rotulo-texto" style={{ fontSize: 'var(--text-h4)' }}>{e.edicao}</span></span>}</h1>}
           {e.resumo && <p className="lead surge">{e.resumo}</p>}
+          {edicoes && (
+            <div className="hero__acoes surge">
+              <Botao href="#fotos" variante="evento" tamanho="lg">Encontrar minha foto</Botao>
+              {proxima && <Botao href={proxima.ingressos ?? `/eventos/${proxima.slug}`} externo={!!proxima.ingressos} variante="secundario" tamanho="lg">Próxima edição · {dataCurta(proxima.data)}</Botao>}
+            </div>
+          )}
           {!passado && (e.ingressos || e.site || e.instagram) && (
             <div className="hero__acoes surge">
               {e.ingressos && <Botao href={e.ingressos} externo variante="evento" tamanho="lg">Ingressos</Botao>}
@@ -51,7 +69,7 @@ export function PaginaEvento({ e, passado }: { e: Evento; passado: boolean }) {
           <Revela className="surge">
             <Regua grande itens={[
               { rotulo: 'Data', valor: `${diaSemana(e.data).toUpperCase()} · ${dataCurta(e.data)}.${ano(e.data)}`, nota: [dataExtensa(e.data), e.hora].filter(Boolean).join(' · ') },
-              { rotulo: 'Local', valor: e.local ?? e.cidade, nota: e.local ? e.cidade : undefined },
+              { rotulo: 'Local', valor: e.local ?? e.cidade, nota: e.local ? [e.endereco, e.cidade].filter(Boolean).join(' · ') : undefined },
               e.atracoes.length ? { rotulo: e.atracoes.length > 1 ? 'Atrações' : 'Atração', valor: e.atracoes.join(' · ') } : { rotulo: 'Estilo', valor: e.estilo ?? 'Em breve', nota: e.estilo ? 'Line-up em breve' : undefined },
             ]} />
           </Revela>
@@ -81,6 +99,15 @@ export function PaginaEvento({ e, passado }: { e: Evento; passado: boolean }) {
           <div style={{ maxWidth: e.parceiros ? 560 : 480 }}><Assinatura parceiros={e.parceiros} rotulo={e.rotuloAssinatura} /></div>
         </div>
       </section>
+
+      {edicoes && (
+        <section className="secao secao--afundada" id="fotos">
+          <div className="container">
+            <CabecalhoSecao olho="Relembre" titulo="Encontre a sua foto" descricao={`As fotos de cada edição da ${e.nome}, separadas por noite. Toque na sua para ver grande e baixar com a moldura da ${e.nome} (ou sem moldura).`} />
+            <GaleriaEdicoes edicoes={edicoes} convite={convite} />
+          </div>
+        </section>
+      )}
 
       {midias.length > 0 && (
         <section className="secao secao--afundada">

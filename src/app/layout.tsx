@@ -29,7 +29,9 @@ export const viewport: Viewport = { themeColor: '#050505', colorScheme: 'dark' }
 const ORGANIZACAO_LD = { '@context': 'https://schema.org', '@type': 'Organization', name: NOME, url: SITE_URL, logo: `${SITE_URL}/marca/royals-gold-transparent.svg`, sameAs: [INSTAGRAM_URL] };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const proximo = proximos().find((e) => e.ingressos);
+  // a barra do celular leva ao evento à venda; sem venda aberta, ao próximo da agenda (ex.: Varandinha com ingressos em breve)
+  const agenda = proximos();
+  const proximo = agenda.find((e) => e.ingressos) ?? agenda[0];
   return (
     <html lang="pt-BR" className={archivo.variable} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>

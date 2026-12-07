@@ -55,28 +55,48 @@ export type Evento = {
   rotuloAssinatura?: string;
   /** evento próximo que NÃO assume o topo da home (decisão do Humberto: o Baile segue no topo) */
   foraDoTopoHome?: boolean;
+  /** endereço do local (convite da próxima edição, página do evento) */
+  endereco?: string;
+  /** edição de uma SÉRIE (evento recorrente): passada, não vira evento próprio no Relembre momentos; as fotos entram na
+   *  página da série (`serie` = slug dela), separadas por edição */
+  serie?: string;
+  /** imagem de compartilhamento (1200×630) da página do Relembre momentos, quando é diferente da `og` */
+  ogRelembre?: string;
   /** fotos que não estão no Instagram da Royals (ex.: perfil do próprio evento), já no R2 (scripts/galeria-externa.mjs) */
   galeriaExterna?: { olho: string; titulo: string; descricao: string; itens: { id: string; w: number; h: number; p: string; g: string; link?: string }[] };
 };
 
 export const EVENTOS: Evento[] = [
   {
-    // Varandinha (19/10/2026): Royals × Cúpulla. Data, horário, local, endereço e slogan passados pelo Humberto; estilo e
-    // "uma experiência fora do comum" vêm da bio do @_varandiinha. As fotos são das edições de 2024 (perfil do evento).
-    slug: 'varandinha', nome: 'Varandinha', edicao: 'Manaus', data: '2026-11-01', hora: 'a partir das 16h', local: 'Cúpulla', cidade: 'Manaus',
-    atracoes: [], estilo: 'Pagode · Sertanejo · Eletrônica',
-    resumo: 'A Varandinha mais charmosa da cidade. Pagode, sertanejo e eletrônica numa experiência fora do comum, na Cúpulla, Av. João Valério, 209.',
-    janela: ['2026-10-19', '2026-11-30'], palavras: /varandinha|varandiinha/i, cor: '#B9C6A8', sobreCor: '#24361D',
-    ingressosEmBreve: true, instagram: 'https://www.instagram.com/_varandiinha/', foraDoTopoHome: true,
-    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Cúpulla'],
-    parceiros: [{ nome: 'Cúpulla', logo: '/eventos/varandinha/parceiros/cupulla.webp' }], logo: '/eventos/varandinha/logo.webp', capaImagem: '/eventos/varandinha/capa', og: '/eventos/varandinha/og.jpg', cartaoImagem: '/eventos/varandinha/cartao',
+    // Varandinha · PRÓXIMA EDIÇÃO (07/12/2026, pedido do Humberto: "ajustar a sessão de próximos eventos para o Varandinha de
+    // domingo"). Todo domingo na Nexus House, a partir das 17h (Humberto, 25 e 28/11). Line-up e ingressos do dia 13 ainda
+    // não confirmados: a página mostra o estilo e "ingressos em breve" (nada inventado). `serie`: quando passar, as fotos
+    // entram como mais uma edição na página da série (/relembre-momentos/varandinha), não como evento separado.
+    slug: 'varandinha-13-12', serie: 'varandinha', nome: 'Varandinha', edicao: '2ª edição', data: '2026-12-13', hora: 'a partir das 17h',
+    local: 'Nexus House', endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
+    atracoes: [], estilo: 'Sertanejo no pôr do sol · After',
+    resumo: 'Todo domingo na Nexus House: sertanejo no pôr do sol e, depois, o after com eletrônica e funk, no terraço com vista para o centro de Manaus. Gente bonita, música boa e cerveja gelada.',
+    janela: ['2026-12-07', '2026-12-14'], cor: '#B9C6A8', sobreCor: '#24361D',
+    ingressosEmBreve: true, instagram: 'https://www.instagram.com/_varandiinha/',
+    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus House'],
+    parceiros: [{ nome: 'Nexus House', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
+    capaImagem: '/eventos/varandinha/proxima-capa', og: '/eventos/varandinha/proxima-og.jpg', cartaoImagem: '/eventos/varandinha/cartao',
     videoDesktop: { video: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-16x9.mp4', capa: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-16x9-capa.webp' },
     videoCelular: { video: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-9x16.mp4', capa: 'https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha-9x16-capa.webp' },
-    galeriaExterna: {
-      olho: 'Edições anteriores', titulo: 'Como é a Varandinha',
-      descricao: 'Fotos das edições de 2024, do Instagram oficial @_varandiinha.',
-      itens: [{"id":"varandinha-edicao-01","w":1350,"h":1687,"p":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-01-600.webp","g":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-01-1600.webp","link":"https://www.instagram.com/_varandiinha/"},{"id":"varandinha-edicao-02","w":1440,"h":1800,"p":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-02-600.webp","g":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-02-1600.webp","link":"https://www.instagram.com/_varandiinha/"},{"id":"varandinha-edicao-03","w":1440,"h":1800,"p":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-03-600.webp","g":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-03-1600.webp","link":"https://www.instagram.com/_varandiinha/"},{"id":"varandinha-edicao-05","w":1080,"h":1080,"p":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-05-600.webp","g":"https://pub-46e61d386ffa419b95ae09d732d774af.r2.dev/eventos/varandinha/edicao-05-1600.webp","link":"https://www.instagram.com/_varandiinha/"}],
-    },
+  },
+  {
+    // Varandinha · 1ª EDIÇÃO EM MANAUS: domingo 06/12/2026, Nexus House (o evento saiu da Cúpulla no fim de novembro). Line-up oficial
+    // (Royals Tickets): Jyou Guerra e Ricardo Mendes no sertanejo; DJ Deshawn e DJ Meireles no after. Esta é a página da
+    // SÉRIE no Relembre momentos: as fotos de cada edição (src/data/fotos-edicoes.ts) entram aqui, com download.
+    slug: 'varandinha', nome: 'Varandinha', edicao: '1ª edição', data: '2026-12-06', hora: 'a partir das 17h', local: 'Nexus House',
+    endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
+    atracoes: ['Jyou Guerra', 'Ricardo Mendes', 'DJ Deshawn', 'DJ Meireles'],
+    resumo: 'A estreia da Varandinha em Manaus, no terraço da Nexus House: sertanejo no pôr do sol com Jyou Guerra e Ricardo Mendes e o after com DJ Deshawn e DJ Meireles. Encontre a sua foto e baixe com a moldura da Varandinha.',
+    janela: ['2026-11-25', '2026-12-06'], palavras: /varandinha|varandiinha/i, cor: '#B9C6A8', sobreCor: '#24361D',
+    instagram: 'https://www.instagram.com/_varandiinha/',
+    rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus House'],
+    parceiros: [{ nome: 'Nexus House', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
+    capaImagem: '/eventos/varandinha/edicao-01-capa', og: '/eventos/varandinha/relembre-og.jpg', ogRelembre: '/eventos/varandinha/relembre-og.jpg', cartaoImagem: '/eventos/varandinha/cartao',
   },
   {
     slug: 'baile-das-bruxas', nome: 'Baile das Bruxas', data: '2026-11-13', hora: '21h00', local: 'Tarumã Fest', cidade: 'Manaus',
