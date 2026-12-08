@@ -69,15 +69,15 @@ export type Evento = {
 export const EVENTOS: Evento[] = [
   {
     // Varandinha · PRÓXIMA EDIÇÃO (07/12/2026, pedido do Humberto: "ajustar a sessão de próximos eventos para o Varandinha de
-    // domingo"). Todo domingo na Nexus Lounge, a partir das 17h (Humberto, 25 e 28/11). Line-up e ingressos do dia 13 ainda
-    // não confirmados: a página mostra o estilo e "ingressos em breve" (nada inventado). `serie`: quando passar, as fotos
+    // domingo"). Todo domingo na Nexus Lounge, a partir das 17h (Humberto, 25 e 28/11). Line-up do dia 13 (Humberto, Telegram 8712/8715):
+    // Andrew Aguiar e Jyou Guerra no sertanejo, DJ Deshawn no after; ingressos no Royals Tickets desde 08/12. `serie`: quando passar, as fotos
     // entram como mais uma edição na página da série (/relembre-momentos/varandinha), não como evento separado.
     slug: 'varandinha-13-12', serie: 'varandinha', nome: 'Varandinha', edicao: '2ª edição', data: '2026-12-13', hora: 'a partir das 17h',
     local: 'Nexus Lounge', endereco: 'R. Monsenhor Coutinho, 246 – Centro', cidade: 'Manaus',
-    atracoes: [], estilo: 'Sertanejo no pôr do sol · After',
+    atracoes: ['Andrew Aguiar', 'Jyou Guerra', 'DJ Deshawn'], estilo: 'Sertanejo no pôr do sol · After',
     resumo: 'Todo domingo na Nexus Lounge: sertanejo no pôr do sol e, depois, o after com eletrônica e funk, no terraço com vista para o centro de Manaus. Gente bonita, música boa e cerveja gelada.',
     janela: ['2026-12-07', '2026-12-14'], cor: '#B9C6A8', sobreCor: '#24361D',
-    ingressosEmBreve: true, instagram: 'https://www.instagram.com/_varandiinha/',
+    ingressos: '/varandinha-13-12/checkout', ingressosOnde: 'Royals Tickets', instagram: 'https://www.instagram.com/_varandiinha/',
     rotuloAssinatura: 'Realização', apresentam: ['Royals', 'Nexus Lounge'],
     parceiros: [{ nome: 'Nexus Lounge', logo: '/eventos/varandinha/parceiros/nexus.webp' }], logo: '/eventos/varandinha/logo.webp',
     capaImagem: '/eventos/varandinha/proxima-capa', og: '/eventos/varandinha/proxima-og.jpg', cartaoImagem: '/eventos/varandinha/cartao',

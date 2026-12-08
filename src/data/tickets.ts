@@ -122,6 +122,22 @@ export const EVENTOS_TICKETS: Record<string, EventoTicket> = {
   },
 };
 
+/** Arte do topo do checkout e imagem de compartilhamento dos eventos do BANCO (/painel/eventos ainda não tem campo de
+ *  arte): vale quando o evento cadastrado está sem hero/og. Fonte das peças: pecas/hero-<evento>/ (render.mjs). */
+export const ARTES_CHECKOUT: Record<string, { hero: NonNullable<EventoTicket['hero']>; og: string }> = {
+  // Varandinha 2ª edição, domingo 13/12/2026 (Humberto, Telegram 8712/8715/8726): Andrew Aguiar + Jyou Guerra, after DJ Deshawn.
+  'varandinha-13-12': {
+    hero: {
+      desktop: '/eventos/varandinha-13-12/checkout/hero-desktop-2400.webp',
+      desktopPequeno: '/eventos/varandinha-13-12/checkout/hero-desktop-1440.webp',
+      celular: '/eventos/varandinha-13-12/checkout/hero-celular-1080.webp',
+      celularPequeno: '/eventos/varandinha-13-12/checkout/hero-celular-720.webp',
+      alt: 'Varandinha, todo domingo na Nexus Lounge. Domingo, 13 de dezembro: Andrew Aguiar e Jyou Guerra no sertanejo; after com DJ Deshawn.',
+    },
+    og: '/eventos/varandinha-13-12/checkout/og.jpg',
+  },
+};
+
 export const SLUGS_TICKETS = Object.keys(EVENTOS_TICKETS);
 export const eventoTicket = (slug: string): EventoTicket | undefined => EVENTOS_TICKETS[slug];
 

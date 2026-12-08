@@ -3,7 +3,7 @@
 // O formato devolvido é o mesmo EventoTicket que o checkout, o pedido, o e-mail e o Financeiro já usavam.
 import { asc, eq, inArray } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
-import { EVENTOS_TICKETS, type EventoTicket, type ProdutoTicket } from '@/data/tickets';
+import { ARTES_CHECKOUT, EVENTOS_TICKETS, type EventoTicket, type ProdutoTicket } from '@/data/tickets';
 
 const { tkEventos, tkSetores, tkProdutos, tkLotes } = schema;
 
@@ -123,7 +123,7 @@ export async function montarDoBanco(ev: typeof tkEventos.$inferSelect, agora = n
     lineup: Array.isArray(ev.lineup) ? (ev.lineup as { grupo: string; nomes: string[] }[]) : [],
     capacidade: ev.capacidade, reservaMinutos: ev.reservaMinutos, vendasAbertas: ev.vendasAbertas, serieFinanceiro: ev.serieFinanceiro ?? undefined,
     produtos: lista, cor: ev.cor || '#BB9E38', sobreCor: ev.sobreCor || '#050505',
-    hero: (ev.hero as EventoTicket['hero']) ?? null, og: ev.og ?? null,
+    hero: (ev.hero as EventoTicket['hero']) ?? ARTES_CHECKOUT[ev.slug]?.hero ?? null, og: ev.og ?? ARTES_CHECKOUT[ev.slug]?.og ?? null,
     programaPromoters: ev.programaPromoters, comboNoQr: ev.comboNoQr, finEventoId: ev.finEventoId,
   };
 }
