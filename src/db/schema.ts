@@ -407,20 +407,26 @@ export const tkPedidos = pgTable('tk_pedidos', {
   regrasComissao: jsonb('regras_comissao'),
   // link de cortesia do sócio (tk_cortesia_links): a pessoa preencheu o link e recebeu o convite nominal. Nunca é venda.
   cortesiaLinkId: integer('cortesia_link_id'),
+  // gerador do sócio (12/12/2026): "para quem" é só a anotação do sócio, NUNCA o titular (o titular é "Cortesia <sócio>")
+  cortesiaPara: text('cortesia_para'),
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('tk_pedidos_codigo').on(t.codigo), index('tk_pedidos_evento').on(t.eventoId, t.status), index('tk_pedidos_pagamento').on(t.asaasPagamentoId), index('tk_pedidos_promoter').on(t.promoterId),
-  // um e-mail = uma cortesia por evento, pelos links dos sócios (dois envios ao mesmo tempo não passam)
-  uniqueIndex('tk_pedidos_cortesia_email').on(t.eventoId, t.email).where(sql`cortesia_link_id is not null and status = 'cortesia'`)]);
+  // um e-mail = uma cortesia por evento, pelos links dos sócios (dois envios ao mesmo tempo não passam). As do gerador do
+  // sócio não têm e-mail (email '') e ficam fora da regra.
+  uniqueIndex('tk_pedidos_cortesia_email').on(t.eventoId, t.email).where(sql`cortesia_link_id is not null and status = 'cortesia' and email <> ''`)]);
 
 // ——— Links de cortesia dos sócios (04/12/2026, pedido do Humberto) ———
 // Cada sócio (Renan, Ricardo, Humberto…) tem um link por evento: /cortesia/<token>. Quem abre preenche nome e e-mail e recebe
 // na hora o convite nominal com QR (pedido 'cortesia', modalidade 'cortesia', no setor dos convidados do evento), creditado
 // ao sócio. `limite` vazio = sem teto; `usados` sobe na mesma instrução que confere o teto (dois envios não passam dele).
+// modo 'gerador' (12/12/2026): o PRÓPRIO sócio abre /cortesia/gerar/<token> e gera na hora a cortesia NÃO nominal com QR,
+// para mandar no WhatsApp (o convidado abre /ingresso/<token do ingresso>). Token longo (192 bits), só para o sócio.
 export const tkCortesiaLinks = pgTable('tk_cortesia_links', {
   id: serial('id').primaryKey(),
   eventoId: integer('evento_id').notNull().references(() => tkEventos.id, { onDelete: 'cascade' }),
   socio: text('socio').notNull(),
+  modo: text('modo').notNull().default('link'), // 'link' (o convidado preenche, nominal) · 'gerador' (o sócio gera, não nominal)
   token: text('token').notNull(),
   ativo: boolean('ativo').notNull().default(true),
   limite: integer('limite'),

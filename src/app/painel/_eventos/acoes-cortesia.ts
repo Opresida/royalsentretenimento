@@ -21,15 +21,17 @@ export async function novoLinkCortesia(_: Estado, f: FormData): Promise<Estado> 
   const eventoId = Number(txt(f, 'eventoId'));
   const socio = txt(f, 'socio').replace(/\s+/g, ' ').slice(0, 60);
   const limite = limiteDe(txt(f, 'limite'));
+  const modo = txt(f, 'modo') === 'gerador' ? 'gerador' : 'link';
   if (socio.length < 2) return { erro: 'Escreva o nome de quem vai compartilhar o link.' };
   if (Number.isNaN(limite)) return { erro: 'Teto: um número de 1 a 5000, ou vazio para sem teto.' };
   const db = await getDb();
   const [ev] = await db.select({ id: tkEventos.id, setor: tkEventos.setorConvidadosId }).from(tkEventos).where(eq(tkEventos.id, eventoId)).limit(1);
   if (!ev) return { erro: 'Evento não encontrado.' };
-  const l = await criarLink(eventoId, socio, limite);
-  await registrar(admin.id, 'tk_cortesia_link_criado', { eventoId, linkId: l.id, socio, limite });
+  const l = await criarLink(eventoId, socio, limite, modo);
+  await registrar(admin.id, 'tk_cortesia_link_criado', { eventoId, linkId: l.id, socio, limite, modo });
   revalidatePath(`/painel/eventos/${eventoId}`);
-  return { ok: `Link de ${socio} criado.${ev.setor ? '' : ' Defina o setor dos convidados (aba Programa de promoters) para o link funcionar.'}` };
+  const oque = modo === 'gerador' ? `Gerador de ${socio} criado. Mande o link só para ${socio}.` : `Link de ${socio} criado.`;
+  return { ok: `${oque}${ev.setor ? '' : ' Defina o setor dos convidados (aba Programa de promoters) para o link funcionar.'}` };
 }
 
 export async function salvarLinkCortesia(_: Estado, f: FormData): Promise<Estado> {

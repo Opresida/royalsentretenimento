@@ -64,11 +64,11 @@ export default async function EventoVendaPainel({ params, searchParams }: { para
         <>
           <div className="fin-bloco">
             <div className="fin-bloco__cab"><h2 className="fin-h2">Links de cortesia dos sócios</h2>{setorConvidados ? <span className="pn-st pn-st--ouro">Setor das cortesias: {setorConvidados.nome}</span> : <span className="pn-st pn-st--desligado">defina o setor dos convidados</span>}</div>
-            <p className="fin-sub" style={{ marginBottom: 16 }}>Cada sócio compartilha o link dele. Quem abre preenche nome e e-mail e recebe na hora o convite nominal com QR, em nome dele, creditado ao sócio. Um e-mail = uma cortesia por evento. A cortesia não é venda: não ocupa a lotação e não entra na receita (aparece no quadro Cortesias do Financeiro). O link para de valer depois do dia do evento.</p>
+            <p className="fin-sub" style={{ marginBottom: 16 }}><b>Gerador do sócio</b>: só o sócio abre o link dele, toca em &quot;Gerar cortesia&quot; e manda o QR no WhatsApp para quem quiser (não nominal, sai como &quot;Cortesia &lt;sócio&gt;&quot;). <b>Link do convidado</b>: o sócio compartilha o link; quem abre preenche nome e e-mail e recebe o convite nominal com QR (um e-mail = uma cortesia por evento). Nos dois, a cortesia é creditada ao sócio e não é venda: não ocupa a lotação e não entra na receita (aparece no quadro Cortesias do Financeiro). Teto opcional por link; tudo para de valer depois do dia do evento.</p>
             <LinksCortesia eventoId={ev.id} links={linksCortesia} />
           </div>
           <div className="fin-bloco">
-            <div className="fin-bloco__cab"><h2 className="fin-h2">+ Link de cortesia</h2></div>
+            <div className="fin-bloco__cab"><h2 className="fin-h2">+ Gerador ou link de cortesia</h2></div>
             <NovoLinkCortesia eventoId={ev.id} />
           </div>
         </>

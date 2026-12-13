@@ -1,0 +1,55 @@
+/* Gerador de cortesias do sócio (/cortesia/gerar/<token>) e ingresso cortesia (/ingresso/<token>). 12/12/2026.
+   Mesmo visual do checkout da Royals Tickets: cantos retos, ouro e marfim, pensado para o celular. */
+.gc-corpo { padding-bottom: 36px; }
+.gc-corpo .tk-cortesia__texto { margin-bottom: 20px; }
+
+.gc-placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0 0 22px; background: var(--ck-borda); border: 1px solid var(--ck-borda); }
+.gc-placar div { display: flex; flex-direction: column; gap: 4px; padding: 14px 10px; background: #121110; text-align: center; }
+.gc-placar strong { font-size: 28px; line-height: 1; font-weight: var(--weight-extrabold); color: var(--royal-ivory); font-variant-numeric: tabular-nums; }
+.gc-placar span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: #A8A59D; }
+
+.gc-gerar { display: flex; flex-direction: column; gap: 4px; }
+.gc-gerar .ck-nota { margin: 6px 0 14px; }
+.gc-botao { min-height: 64px; font-size: 16px; gap: 10px; }
+.gc-botao svg { width: 22px; height: 22px; flex: none; }
+.gc-botao--whats { background: #1FAF54; color: #fff; }
+.gc-botao--whats:hover { color: #fff; }
+
+.gc-pronta { margin: 22px 0 0; padding: 22px 18px; background: #121110; border: 1px solid var(--royal-gold); text-align: center; scroll-margin-top: 12px; }
+.gc-pronta .tk-cortesia-ok__selo { margin-bottom: 12px !important; }
+.gc-pronta__para { margin: 0 0 12px; color: #C9C4B8; font-size: 15px; }
+.gc-pronta__para b { color: var(--royal-ivory); }
+.gc-qr { display: block; width: min(300px, 78vw); height: auto; aspect-ratio: 1; margin: 6px auto 0; background: #fff; padding: 10px; }
+.gc-codigo { margin: 14px 0 16px; display: flex; flex-direction: column; gap: 4px; }
+.gc-codigo small { font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: #A8A59D; }
+.gc-codigo strong { font-size: 28px; letter-spacing: .18em; color: var(--royal-ivory); font-variant-numeric: tabular-nums; }
+.gc-acoes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.gc-secundario { display: flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 12px; border: 1px solid var(--ck-borda); color: var(--royal-ivory); font-size: 13px; font-weight: var(--weight-bold); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; text-align: center; }
+.gc-secundario:hover { border-color: var(--royal-gold); color: var(--royal-ivory); }
+.gc-secundario--largo { margin-top: 16px; }
+
+.gc-lista { margin-top: 32px; }
+.gc-lista h2 { margin: 0 0 12px; font-size: 12px; font-weight: var(--weight-bold); letter-spacing: .3em; text-transform: uppercase; color: var(--royal-gold); }
+.gc-lista ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ck-borda); }
+.gc-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--ck-borda); }
+.gc-item__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gc-item__info b { color: var(--royal-ivory); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gc-item__info span { color: #A8A59D; font-size: 13px; font-variant-numeric: tabular-nums; }
+.gc-item--cancelada .gc-item__info { opacity: .55; }
+.gc-item__acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.gc-item__acoes form { display: contents; }
+.gc-st { padding: 4px 8px; font-size: 11px; font-weight: var(--weight-bold); letter-spacing: .12em; text-transform: uppercase; border: 1px solid var(--ck-borda); color: #C9C4B8; white-space: nowrap; }
+.gc-st--entrou { background: #1E3B26; border-color: #2F6B3F; color: #BDE8C7; }
+.gc-st--cancelada { color: #D2694F; border-color: #5A2E24; }
+.gc-mini { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--ck-borda); background: transparent; color: var(--royal-ivory); font: inherit; font-size: 12px; font-weight: var(--weight-bold); letter-spacing: .1em; text-transform: uppercase; text-decoration: none; cursor: pointer; }
+.gc-mini:hover { border-color: var(--royal-gold); color: var(--royal-ivory); }
+.gc-mini--perigo { color: #E5917C; }
+.gc-mini--perigo:hover { border-color: #D2694F; color: #E5917C; }
+.gc-erro { flex-basis: 100%; color: var(--ck-erro); font-size: 13px; }
+.gc-rodape { margin-top: 28px; }
+
+.gc-ingresso { margin-top: 8px; padding: 22px 18px; background: #121110; border: 1px solid var(--ck-borda); text-align: center; }
+.gc-ingresso__selos { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 14px; }
+.gc-ingresso__selos span { padding: 8px 14px; font-weight: var(--weight-bold); letter-spacing: .2em; font-size: 16px; }
+.gc-ingresso__selos .gc-ingresso__cortesia { padding: 5px 9px; background: var(--royal-gold); color: #050505; font-size: 12px; }
+.gc-ingresso .tk-cortesia-aviso { text-align: left; }
