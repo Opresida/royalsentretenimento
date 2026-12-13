@@ -15,6 +15,7 @@ import { codigoExibido, novoCodigo } from './codigo';
 import { emailLigado, enviarEmail } from './email';
 import { rodar, trocarStatus } from './estoque';
 import { payloadQr, pngQr } from './qr';
+import { itensAtuais } from './itens-atuais';
 import { emailValido, nomeValido } from './validacao';
 
 const { tkCortesiaLinks, tkEventos, tkSetores, tkPedidos } = schema;
@@ -155,7 +156,7 @@ export async function enviarEmailCortesia(pedidoId: number): Promise<'enviado' |
   const [ev] = await db.select().from(tkEventos).where(eq(tkEventos.id, p.eventoId)).limit(1);
   const e = ev ? await carregarEvento(ev.slug) : undefined;
   if (!l || !e) return 'desligado';
-  const item = (p.itens as { setor?: string; setorCor?: string | null }[])[0] ?? {};
+  const item = (await itensAtuais(p.eventoId, p.itens as { setor?: string; setorId?: number | null; setorCor?: string | null }[]))[0] ?? {};
   const msg = montarEmailCortesia({ nome: p.nome, socio: l.socio, codigo: p.codigo, setor: item.setor ?? 'CORTESIA', setorCor: item.setorCor ?? null, evento: e });
   if (!emailLigado()) {
     const png = await pngQr(payloadQr(p.codigo), 480);

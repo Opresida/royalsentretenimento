@@ -10,6 +10,7 @@ import { corSetor, setorDe, type Setor } from '@/data/tickets';
 import { carregarEvento, type EventoVenda } from './catalogo';
 import { rodar, OCUPA } from './estoque';
 import type { ItemPedido } from './pedidos';
+import { pedidosAtuais } from './itens-atuais';
 
 export const ORIGEM = 'royals_tickets';
 export const ROTULO = 'Royals Tickets (automático)';
@@ -64,7 +65,8 @@ async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
       (select min(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as primeira,
       (select max(em) from tk_entradas e where e.pedido_id = tk_pedidos.id and e.tipo = 'entrada') as ultima
     from tk_pedidos where evento_id = ${tkId} and convidado_de is null order by id desc`);
-  return r.map((l) => ({
+  // setor (nome, cor) e nome do produto atuais (aba Ingressos e CSV)
+  return pedidosAtuais(tkId, r.map((l) => ({
     id: Number(l.id), codigo: String(l.codigo), status: String(l.status), itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[],
     pessoas: Number(l.pessoas), modalidade: String(l.modalidade), metodo: String(l.metodo), total: Number(l.total), valorCobrado: Number(l.valor_cobrado),
     valorNaPorta: Number(l.valor_na_porta), valorLiquido: l.valor_liquido == null ? null : Number(l.valor_liquido), saldoRecebido: l.saldo_recebido_em != null,
@@ -72,7 +74,7 @@ async function pedidosDo(tkId: number): Promise<PedidoLinha[]> {
     pagoEm: l.pago_em ? new Date(String(l.pago_em)) : null, expiraEm: new Date(String(l.expira_em)), asaasStatus: l.asaas_status ? String(l.asaas_status) : null,
     alerta: l.alerta ? String(l.alerta) : null, teste: l.teste === true || l.teste === 't', pagamentoId: l.asaas_pagamento_id ? String(l.asaas_pagamento_id) : null,
     entraram: Number(l.entraram ?? 0), primeiraEntrada: l.primeira ? new Date(String(l.primeira)) : null, ultimaEntrada: l.ultima ? new Date(String(l.ultima)) : null,
-  }));
+  })));
 }
 
 /** números do evento de venda (só pedidos reais; os de teste ficam fora) */

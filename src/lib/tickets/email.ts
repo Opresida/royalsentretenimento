@@ -9,6 +9,7 @@ import { codigoExibido } from './codigo';
 import { payloadQr, pngQr } from './qr';
 import { brl } from './validacao';
 import type { ItemPedido } from './pedidos';
+import { itensAtuais } from './itens-atuais';
 
 const { tkPedidos, tkEventos } = schema;
 
@@ -82,7 +83,7 @@ export async function enviarConfirmacao(pedidoId: number) {
   const [ev] = await db.select({ slug: tkEventos.slug }).from(tkEventos).where(eq(tkEventos.id, p.eventoId)).limit(1);
   const base = process.env.NEXT_PUBLIC_SITE_URL || 'https://royalsentretenimento.com';
   try {
-    const msg = await montarEmail({ nome: p.nome, codigo: p.codigo, itens: p.itens as ItemPedido[], valorCobrado: p.valorCobrado, valorNaPorta: p.valorNaPorta, total: p.total, metodo: p.metodo, link: `${base}/${ev.slug}/pedido/${p.codigo}`, slug: ev.slug });
+    const msg = await montarEmail({ nome: p.nome, codigo: p.codigo, itens: await itensAtuais(p.eventoId, p.itens as ItemPedido[]), valorCobrado: p.valorCobrado, valorNaPorta: p.valorNaPorta, total: p.total, metodo: p.metodo, link: `${base}/${ev.slug}/pedido/${p.codigo}`, slug: ev.slug });
     await enviarEmail(p.email, { ...msg, qr: payloadQr(p.codigo) });
     return 'enviado';
   } catch (e) {

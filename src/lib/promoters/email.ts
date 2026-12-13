@@ -9,6 +9,7 @@ import { carregarEvento } from '@/lib/tickets/catalogo';
 import { codigoExibido } from '@/lib/tickets/codigo';
 import { emailLigado, enviarEmail } from '@/lib/tickets/email';
 import { payloadQr, pngQr } from '@/lib/tickets/qr';
+import { itensAtuais } from '@/lib/tickets/itens-atuais';
 import { SITE_URL } from '@/lib/site';
 
 const { prConvidados, tkPedidos, tkEventos, prPromoters, tkSetores } = schema;
@@ -78,7 +79,7 @@ export async function enviarEmailConvidado(convidadoId: number): Promise<'enviad
   const e = ev ? await carregarEvento(ev.slug) : undefined;
   if (!p || !ev || !e) return 'desligado';
   const [s] = ev.setorConvidadosId ? await db.select().from(tkSetores).where(eq(tkSetores.id, ev.setorConvidadosId)).limit(1) : [];
-  const item = (p.itens as { setor?: string; setorCor?: string | null }[])[0] ?? {};
+  const item = (await itensAtuais(p.eventoId, p.itens as { setor?: string; setorId?: number | null; setorCor?: string | null }[]))[0] ?? {};
   const msg = montarEmailConvidado({
     convidado: c.nome, promoter: pr?.nome ?? 'Royals', codigo: p.codigo, setor: item.setor ?? s?.nome ?? 'CONVIDADO', setorCor: item.setorCor ?? s?.cor ?? null,
     evento: { nome: e.nome, data: e.data, diaSemana: e.diaSemana, abertura: e.abertura, local: e.local, endereco: e.endereco, cidade: e.cidade },

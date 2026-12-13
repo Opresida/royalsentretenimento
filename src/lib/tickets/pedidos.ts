@@ -13,6 +13,7 @@ import { conferirPosFechamento } from '@/lib/promoters/fechamento';
 import { clienteAsaas, criarCobranca, excluirCobranca, lerCobranca, qrPix, ErroAsaas, PAGO, type PagamentoAsaas } from './asaas';
 import { codigoValido, novoCodigo, referenciaAsaas } from './codigo';
 import { payloadQr } from './qr';
+import { itensAtuais } from './itens-atuais';
 import { garantirEvento, liberar, marcarPago, pendentesVencidos, reservar, reservarVerificacao, trocarStatus, lerEstoque, OCUPA } from './estoque';
 import { celularValido, cpfValido, digitos, emailValido, nomeValido } from './validacao';
 import { enviarConfirmacao } from './email';
@@ -218,7 +219,7 @@ export async function pedidoPublico(codigoBruto: string) {
   }
   const [ev] = await db.select({ slug: tkEventos.slug }).from(tkEventos).where(eq(tkEventos.id, p.eventoId)).limit(1);
   return {
-    codigo: p.codigo, evento: ev?.slug ?? '', status: p.status, itens: p.itens as ItemPedido[], modalidade: p.modalidade, metodo: p.metodo,
+    codigo: p.codigo, evento: ev?.slug ?? '', status: p.status, itens: await itensAtuais(p.eventoId, p.itens as ItemPedido[]), modalidade: p.modalidade, metodo: p.metodo,
     total: p.total, valorCobrado: p.valorCobrado, valorNaPorta: p.valorNaPorta, primeiroNome: p.nome.split(' ')[0],
     expiraEm: p.expiraEm.toISOString(), pagoEm: p.pagoEm?.toISOString() ?? null,
     pix: p.status === 'pendente' && p.pixPayload ? { payload: p.pixPayload, imagem: p.pixImagem } : null,

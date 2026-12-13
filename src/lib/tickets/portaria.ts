@@ -5,6 +5,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { rodar } from './estoque';
 import { lerEntrada } from './qr';
+import { itensAtuais } from './itens-atuais';
 import type { ItemPedido } from './pedidos';
 import { seloSetor, type Setor } from '@/data/tickets';
 
@@ -84,7 +85,7 @@ function diaManaus(deslocamento = 0): string {
 export const eventoDeHoje = (data: string | null) => !data || data === diaManaus(0) || data === diaManaus(-1);
 
 async function lerPedido(codigo: string): Promise<Linha | null> {
-  const [l] = await rodar(sql`select p.id, p.codigo, p.status, p.nome, p.itens, p.pessoas, p.entraram, p.valor_na_porta, p.saldo_recebido_em, p.teste,
+  const [l] = await rodar(sql`select p.id, p.evento_id, p.codigo, p.status, p.nome, p.itens, p.pessoas, p.entraram, p.valor_na_porta, p.saldo_recebido_em, p.teste,
       coalesce(e.nome, e.slug) as evento_nome, e.data as evento_data, coalesce(pr.nome, cl.socio) as convidado_de
     from tk_pedidos p join tk_eventos e on e.id = p.evento_id left join pr_promoters pr on pr.id = p.convidado_de
     left join tk_cortesia_links cl on cl.id = p.cortesia_link_id where p.codigo = ${codigo}`);
@@ -92,7 +93,7 @@ async function lerPedido(codigo: string): Promise<Linha | null> {
   return {
     evento: { nome: String(l.evento_nome), data: l.evento_data ? String(l.evento_data) : null },
     id: Number(l.id), codigo: String(l.codigo), status: String(l.status), nome: String(l.nome),
-    itens: (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[], pessoas: Number(l.pessoas), entraram: Number(l.entraram),
+    itens: await itensAtuais(Number(l.evento_id), (typeof l.itens === 'string' ? JSON.parse(l.itens) : l.itens) as ItemPedido[]), pessoas: Number(l.pessoas), entraram: Number(l.entraram),
     naPorta: Number(l.valor_na_porta), saldoRecebido: l.saldo_recebido_em != null, teste: l.teste === true || l.teste === 't',
     convidadoDe: l.status === 'cortesia' ? String(l.convidado_de ?? 'Royals') : null,
   };
