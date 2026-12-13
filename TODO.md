@@ -1,6 +1,7 @@
 # TODO
 
 ## Pendente
+- [ ] 12/12/2026 · **Gerador de cortesias dos sócios** em commit LOCAL na `main` (não publicado): publicar com o ok do Humberto (o build roda a migration `0015_cortesia_gerador` no Neon). Depois do deploy: painel › Eventos › Varandinha 13/12 › Cortesias dos sócios › criar "Gerador do sócio" para Renan (teto 100) e Ricardo (teto 100) e mandar a cada um SÓ o link dele. Conferir no ar gerando 1 cortesia, lendo na /portaria de teste e cancelando.
 - [ ] 03/12/2026 · **Bar consignado por evento** pronto em commit LOCAL (não publicado): publicar com o ok do Humberto (push na `main` roda a migration 0011 no Neon de produção). Testado no banco de PREVIEW (`royals_preview`), onde também foram aplicadas as migrations 0006–0010 que faltavam. Conferir no ar com um evento de teste e apagar depois.
 - [ ] Bar consignado: confirmar que a caixa contato@royalsentretenimento.com recebe os códigos do Ricardo (o SMTP sai da caixa da Umbler com `TICKETS_EMAIL=1`); com o envio desligado o código não sai em produção.
 - [ ] Bar consignado: importar XLSX direto (hoje pede salvar como CSV); conferir com o Humberto se o pedido precisa de prazo de pagamento ao fornecedor (não inventado: o documento só traz as regras da consignação).
@@ -86,6 +87,7 @@
 - [ ] Sandbox do Asaas: a chave Pix ficou "aguardando ativação" (Pix não testado no sandbox; testado na produção sem pagar)
 - [x] 29/11/2026 · QR do ingresso (página do pedido + e-mail), portaria /portaria (vários celulares, entrada atômica, mesa por pessoa, saldo dos 50%), setores PISTA/MESA em tudo, portaria no Financeiro
 - [ ] Testar a câmera da /portaria num iPhone (Safari) e num Android (Chrome) de verdade antes de 06/12
+- [x] 12/12/2026 · Gerador de cortesias do sócio (`/cortesia/gerar/<token>`, QR não nominal + WhatsApp, página `/ingresso/<token>`, teto, cancelar, painel)
 - [ ] Portaria offline (lista no aparelho) só se a internet da Nexus for ruim: hoje é só online, de propósito
 - [x] 01/12/2026 · Próximas edições da Varandinha: viram cadastro no /painel/eventos (fase 1 dos promoters)
 - [ ] Revisão jurídica dos termos de compra (/termos#compra e #arrependimento)

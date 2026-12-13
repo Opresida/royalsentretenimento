@@ -84,6 +84,12 @@ Royals Entretenimento, produtora de eventos de trap e funk em Manaus (cliente da
 - QR + leitor na porta aprovados ("sim, vamos desenvolver isso, vai ficar massa"). Setores: o evento tem PISTA (ingresso R$ 50) e MESA (4 pessoas + narguilé, R$ 350): "saber se a pessoa é MESA ou PISTA… deixar isso mais claro". Preços e regras não mudaram.
 - Portaria só online (decisão técnica: a garantia contra entrada dupla está no banco). Mesa entra por pessoa (1/4, 2/4…) ou "Entrar todos".
 
+## Cortesias dos sócios · gerador de QR (12/12/2026)
+- Pedido do Humberto (12/12, 21h36): "gerar um link que gera QR CODE de cortesia exclusivo, no nome do Renan e Ricardo, sem ser nominal, eles vão somente gerar a cortesia e o QR code e enviar para um contato no whatsapp". Para a Varandinha 13/12.
+- Decisão do dono: teto de **100 cortesias para o Renan e 100 para o Ricardo, por evento**, configurável no painel.
+- A cortesia gerada sai como "Cortesia <sócio>", vale 1 pessoa no setor dos convidados, é creditada ao sócio (quadro Cortesias do Financeiro) e nunca é venda, receita ou comissão. "Para quem" é só anotação do sócio.
+- QR de verdade só nasce pela aplicação em produção (segredo da Vercel). Nada de script gerando cortesia contra produção.
+
 ## Programa de promoters · ROYALS CLUB · sistema, fase 1 (01/12/2026)
 - Pedido do Humberto (Telegram 6406) e decisões 6417–6423 (memória `project_royals_programa_promoters`): 2 papéis (recrutador e influencer), só 2 níveis; link exclusivo rastreado (vale o ÚLTIMO link, 7 dias); valores POR EVENTO e por produto; o extra do recrutador sobre a equipe é PAGO POR CIMA pela Royals (R$ ou %, as duas opções no cadastro); ganha só por ingresso pago (reembolso cancela); lotes por data e/ou quantidade ("o que vier primeiro"); combo só informativo, com o "combo retirado no QR" pronto para ligar; cada evento tem a própria estrutura de venda (setores com nome livre: Pista, Front, Backstage, Camarote…).
 - Correção do Humberto (01/12): o SETOR DOS CONVIDADOS free +2 é definido POR EVENTO (vale para todos os promoters daquele evento), não por influencer.
