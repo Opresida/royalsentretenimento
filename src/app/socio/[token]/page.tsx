@@ -5,7 +5,8 @@ import { eq } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
 import { AoVivo } from '@/components/financeiro/AoVivo';
 import { Clipe } from '@/components/financeiro/icones';
-import { un } from '@/components/financeiro/ListaLancamentos';
+import { pags, un } from '@/components/financeiro/ListaLancamentos';
+import { ehParcial, pagoFalta } from '@/lib/financeiro/pagamentos';
 import { ContaFechamento } from '@/components/financeiro/Fechamento';
 import { QuadroFontes } from '@/components/financeiro/QuadroFontes';
 import { fontesDoEvento, STATUS_EVENTO } from '@/lib/financeiro/calculo';
@@ -116,11 +117,11 @@ export default async function AreaDoSocio({ params, searchParams }: { params: Pr
               <ul className="fin-lista">
                 {lista.map((l) => (
                   <li key={l.id} className="fin-item" style={{ gridTemplateColumns: '1fr auto' }}>
-                    <span className="fin-item__desc">{l.descricao}{un(l)}</span>
+                    <span className="fin-item__desc">{l.descricao}{un(l)}{pags(l)}</span>
                     <span className={`fin-item__valor ${l.tipo === 'receita' ? 'verde' : 'vermelho'}`}>{l.tipo === 'receita' ? '+ ' : '− '}{reais(l.valor)}</span>
                     <span className="fin-item__meta" style={{ display: 'flex' }}>
                       <span>{dataCurta(l.data)}</span><span className="fin-cat">{l.categoria}</span>
-                      {!l.quitado ? <span className="ambar">{l.tipo === 'custo' ? 'A pagar' : 'A receber'}</span> : null}
+                      {ehParcial(l) ? <span className="ambar"><b className="fin-parcial">Parcial</b> {pagoFalta(l)}</span> : !l.quitado ? <span className="ambar">{l.tipo === 'custo' ? 'A pagar' : 'A receber'}</span> : null}
                       {l.comprovanteId && l.mostrarAoSocio ? (
                         <span className="fin-clips">
                           <a className="fin-clip ouro" href={`/socio/${token}/comprovante/${l.id}`} target="_blank" rel="noreferrer"><Clipe />{l.comprovantesExtras?.length ? `Ver comprovantes (${l.comprovantesExtras.length + 1})` : 'Ver comprovante'}</a>

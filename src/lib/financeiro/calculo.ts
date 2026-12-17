@@ -2,8 +2,11 @@
 // receitas − custos = resultado; sai a taxa de produção da Royals (opcional); o que sobra é o lucro líquido.
 // O aporte pagou os custos: cada sócio recebe o aporte de volta + a cota combinada (%) do lucro líquido.
 // Prejuízo é dividido pela mesma cota.
+// Pagamentos parciais (17/12/2026): o resultado usa o valor TOTAL de cada lançamento (o compromisso); os pendentes
+// ("a pagar"/"a receber") usam o SALDO (total − o que já foi pago no sinal e nas parcelas), ver pagamentos.ts.
+import { saldoDe } from './pagamentos';
 
-export type LancCalc = { tipo: string; valor: number; quitado: boolean };
+export type LancCalc = { tipo: string; valor: number; quitado: boolean; pagamentos?: { valor: number }[] | null };
 export type SocioCalc = { id: number; nome: string; aporte: number; cotaBp: number; eRoyals: boolean };
 export type EventoCalc = { taxaTipo: string; taxaValor: number };
 
@@ -26,8 +29,8 @@ export type Conta = {
 export function calcular(ev: EventoCalc, lancs: LancCalc[], socios: SocioCalc[]): Conta {
   let receitas = 0, receitasPendentes = 0, custos = 0, custosPendentes = 0;
   for (const l of lancs) {
-    if (l.tipo === 'receita') { receitas += l.valor; if (!l.quitado) receitasPendentes += l.valor; }
-    else { custos += l.valor; if (!l.quitado) custosPendentes += l.valor; }
+    if (l.tipo === 'receita') { receitas += l.valor; receitasPendentes += saldoDe(l); }
+    else { custos += l.valor; custosPendentes += saldoDe(l); }
   }
   const resultado = receitas - custos;
   let taxa = 0;

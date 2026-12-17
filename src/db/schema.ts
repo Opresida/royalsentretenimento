@@ -133,6 +133,21 @@ export const finLancamentos = pgTable('fin_lancamentos', {
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index('fin_lanc_evento').on(t.eventoId), index('fin_lanc_data').on(t.data), uniqueIndex('fin_lanc_origem_chave').on(t.origemChave)]);
 
+// Pagamentos parciais de um lançamento: sinal e parcelas (pedido do Humberto em 17/12/2026, cachê do Brenno Paixão).
+// O lançamento continua com o VALOR TOTAL (o compromisso); aqui fica o que já saiu do caixa. Pago = soma destes;
+// saldo = total − pago. Sem nenhum pagamento, vale o `quitado` do lançamento como sempre (compatível com o que existe).
+// Com pagamentos, `quitado` é derivado: true quando a soma chega ao total (o servidor nunca deixa passar do total).
+export const finLancamentoPagamentos = pgTable('fin_lancamento_pagamentos', {
+  id: serial('id').primaryKey(),
+  lancamentoId: integer('lancamento_id').notNull().references(() => finLancamentos.id, { onDelete: 'cascade' }),
+  valor: bigint('valor', { mode: 'number' }).notNull(), // centavos, como fin_lancamentos.valor
+  data: text('data').notNull(), // AAAA-MM-DD
+  descricao: text('descricao').notNull(), // "Sinal", "2ª parcela", "Saldo (quitação)"
+  comprovanteId: integer('comprovante_id').references(() => finComprovantes.id, { onDelete: 'set null' }),
+  criadoPor: integer('criado_por'),
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index('fin_lanc_pag_lancamento').on(t.lancamentoId)]);
+
 export const finHistorico = pgTable('fin_historico', {
   id: serial('id').primaryKey(),
   eventoId: integer('evento_id'),
@@ -667,6 +682,7 @@ export type PrPromoter = typeof prPromoters.$inferSelect;
 export type FinEvento = typeof finEventos.$inferSelect;
 export type FinSocio = typeof finSocios.$inferSelect;
 export type FinLancamento = typeof finLancamentos.$inferSelect;
+export type FinLancamentoPagamento = typeof finLancamentoPagamentos.$inferSelect;
 export type FinSerie = typeof finSeries.$inferSelect;
 export type FinSerieSocio = typeof finSerieSocios.$inferSelect;
 export type FinSerieCusto = typeof finSerieCustos.$inferSelect;

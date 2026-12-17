@@ -5,6 +5,7 @@ import { CartaoEvento } from '@/components/financeiro/CartaoEvento';
 import { hojeManaus, nomeMes, pct, reais } from '@/lib/financeiro/dinheiro';
 import { lancamentosDoCaixa, listarEventos, sociosDaRoyals } from '@/lib/financeiro/dados';
 import { dividirPorCota } from '@/lib/financeiro/calculo';
+import { pagoDe, saldoDe } from '@/lib/financeiro/pagamentos';
 
 export const metadata = { title: 'Caixa Royals' };
 
@@ -21,11 +22,13 @@ export default async function CaixaRoyals({ searchParams }: { searchParams: Prom
   const mes = /^\d{4}-\d{2}$/.test(sp.mes ?? '') ? sp.mes! : mesAtual;
   const [caixa, eventos, socR] = await Promise.all([lancamentosDoCaixa(), listarEventos(), sociosDaRoyals()]);
 
-  const saldo = caixa.filter((l) => l.quitado).reduce((s, l) => s + (l.tipo === 'receita' ? l.valor : -l.valor), 0);
+  // saldo em caixa = o que de fato entrou/saiu: lançamento pago inteiro, ou só o sinal e as parcelas já pagos (17/12/2026)
+  const saldo = caixa.reduce((s, l) => s + (l.tipo === 'receita' ? pagoDe(l) : -pagoDe(l)), 0);
   const doMes = caixa.filter((l) => l.data.startsWith(mes));
   const entradas = doMes.filter((l) => l.tipo === 'receita').reduce((s, l) => s + l.valor, 0);
   const saidas = doMes.filter((l) => l.tipo === 'custo').reduce((s, l) => s + l.valor, 0);
-  const aPagarCaixa = caixa.filter((l) => l.tipo === 'custo' && !l.quitado).reduce((s, l) => s + l.valor, 0);
+  // a pagar = SALDO (total − sinal/parcelas já pagos), no caixa e nos eventos
+  const aPagarCaixa = caixa.filter((l) => l.tipo === 'custo').reduce((s, l) => s + saldoDe(l), 0);
   const aPagarEventos = eventos.reduce((s, e) => s + e.conta.custosPendentes, 0);
 
   const meses = Array.from({ length: 6 }, (_, i) => mesAnterior(mesAtual, 5 - i)).map((m) => {

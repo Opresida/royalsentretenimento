@@ -4,14 +4,14 @@
 // com a visão e o filtro que estão na tela. A visão, a busca e a categoria ficam no endereço (?visao=&q=&cat=), então
 // recarregar a página ou o "atualizado agora" do AoVivo não perdem o que foi filtrado.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FinLancamento } from '@/db/schema';
 import { filtrarLancamentos, linkPdfCustos, nLanc, porCategoria, type VisaoCustos } from '@/lib/financeiro/busca-custos';
 import { pct, reais } from '@/lib/financeiro/dinheiro';
+import { saldoDe } from '@/lib/financeiro/pagamentos';
 import { Arquivo, Lupa } from './icones';
-import { ListaLancamentos } from './ListaLancamentos';
+import { ListaLancamentos, type LancLista } from './ListaLancamentos';
 
 type Props = {
-  eventoId: number; lancs: FinLancamento[]; socios: boolean; travado: boolean;
+  eventoId: number; lancs: LancLista[]; socios: boolean; travado: boolean;
   inicial: { visao: VisaoCustos; q: string; cat: string | null };
 };
 
@@ -27,6 +27,8 @@ export function AbaCustos({ eventoId, lancs, socios, travado, inicial }: Props) 
   const grupos = useMemo(() => porCategoria(visao === 'categorias' ? filtrados : []), [visao, filtrados]);
   const totalGeral = useMemo(() => lancs.reduce((s, l) => s + l.valor, 0), [lancs]);
   const totalFiltrado = useMemo(() => filtrados.reduce((s, l) => s + l.valor, 0), [filtrados]);
+  // a pagar = SALDO (o sinal e as parcelas já pagos saem daqui; o total continua o compromisso)
+  const aPagar = useMemo(() => filtrados.reduce((s, l) => s + saldoDe(l), 0), [filtrados]);
   const filtrando = !!q.trim() || !!catAtiva;
 
   // guarda visão, busca e categoria no endereço, sem recarregar a página
@@ -61,6 +63,7 @@ export function AbaCustos({ eventoId, lancs, socios, travado, inicial }: Props) 
       <div className="fin-custos-status" aria-live="polite">
         <span>
           {filtrando ? <><b>{filtrados.length}</b> de {nLanc(lancs.length)} · total filtrado <b>{reais(totalFiltrado)}</b></> : <>{nLanc(lancs.length)} · <b>{reais(totalGeral)}</b></>}
+          {aPagar ? <> · pago <b>{reais((filtrando ? totalFiltrado : totalGeral) - aPagar)}</b> · a pagar <b className="ambar">{reais(aPagar)}</b></> : null}
         </span>
         {catAtiva ? <span className="fin-custos-cat">Categoria <b>{catAtiva}</b><button type="button" className="fin-mini" onClick={() => setCat(null)}>Ver todas</button></span> : null}
       </div>

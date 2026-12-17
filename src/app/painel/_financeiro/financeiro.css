@@ -343,6 +343,13 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .fin-prestacao__topo img { height: 40px; }
 .fin-nao-imprime { margin-bottom: 20px; display: flex; gap: 10px; }
 @media print { .fin-nao-imprime { display: none !important; } .fin-prestacao { padding: 0; } @page { margin: 14mm; } }
+/* 17/12/2026: na impressão a prestação sai do "fixed + overflow" da tela (senão o PDF parava na 1ª página) */
+@media print {
+  .fin-prestacao { position: static !important; inset: auto !important; overflow: visible !important; min-height: 0; } .fin-prestacao tr { break-inside: avoid; }
+  body:has(.fin-prestacao) :is(.fin-lateral, .fin-topo-cel, .fin-baixo, .pn-menu-cel) { display: none !important; }
+  body:has(.fin-prestacao) .fin-miolo { padding: 0 !important; margin: 0 !important; }
+  html:has(.fin-prestacao), body:has(.fin-prestacao), body:has(.fin-prestacao) :is(.fin, .fin-casca, .fin-miolo) { background: #fff !important; }
+}
 
 /* ——— sócios da Royals: divisão do caixa (Equipe e Caixa Royals) e login no cartão da Royals ——— */
 .fin-divisao-form { display: grid; border-top: 1px solid var(--border-subtle); }
@@ -666,3 +673,40 @@ body:has(.fin) { padding-bottom: 0 !important; }
 .cdoc .cr-tabela--lanc tbody td:nth-child(2) { width: 100%; }
 .cdoc .cr-tabela--lanc tfoot td:first-child { text-align: left; }
 .bar-pot-nota { display: block; opacity: .65; font-size: .78em; margin-top: 2px; }
+
+/* ——— pagamentos parciais: sinal e parcelas (17/12/2026) ——— */
+.fin-parcial { display: inline-block; padding: 1px 6px; border: 1px solid rgba(217,164,65,.6); color: var(--ambar); font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.fin-sit-parcial { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--ambar); }
+.fin-parcial__barra { display: block; flex-basis: 100%; height: 3px; background: var(--neutral-700); max-width: 160px; }
+.fin-parcial__barra i { display: block; height: 100%; background: var(--royal-gold); }
+.fin-item__pag { color: var(--royal-gold); }
+@container (min-width: 760px) { .fin-sit-parcial { display: grid; justify-items: start; gap: 3px; } .fin-parcial__barra { width: 100%; } }
+.fin-pags { border: 1px solid var(--border-default); border-top: 2px solid var(--royal-gold); padding: 16px; display: grid; gap: 12px; }
+.fin-pags__cab { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.fin-pags__cab b { color: var(--text-primary); font-size: 13px; letter-spacing: .16em; text-transform: uppercase; }
+.fin-pags__cab small { color: var(--text-muted); font-size: 12px; }
+.fin-pags__resumo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.fin-pags__resumo div { background: var(--surface-raised); padding: 10px 12px; min-width: 0; }
+.fin-pags__resumo span { display: block; font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--text-muted); }
+.fin-pags__resumo b { display: block; font-size: 16px; font-weight: 800; color: var(--text-primary); overflow-wrap: anywhere; }
+.fin-pags__lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fin-pags__lista > li { border: 1px solid var(--border-default); padding: 10px 12px; display: flex; gap: 10px 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.fin-pags__lista > li.fin-pags__fora { opacity: .45; text-decoration: line-through; }
+.fin-pags__item { display: grid; gap: 2px; min-width: 0; }
+.fin-pags__item b { color: var(--text-primary); font-size: 15px; }
+.fin-pags__item small { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.fin-pags__item a { color: var(--royal-gold); }
+.fin-pags__novo { border: 1px dashed var(--border-strong); padding: 12px; display: grid; gap: 10px; }
+.fin-pags__novo .fin-linha2 { align-items: end; }
+.fin-pags__novo-pe { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.fin-pags__novo-pe span { overflow-wrap: anywhere; min-width: 0; }
+.fin-pags__botoes { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 420px) { .fin-pags__resumo b { font-size: 13px; } .fin-pags__resumo div { padding: 8px; } .fin-pags { padding: 12px; } }
+.fin-pags__resumo b { white-space: nowrap; }
+/* custos-pdf com pagamentos parciais (17/12/2026): colunas Total · Pago · Saldo e as linhas do sinal/parcelas */
+.cdoc .cr-tabela--lanc tbody td:nth-child(4), .cdoc .cr-tabela--lanc thead th:nth-child(4) { text-align: left; white-space: normal; }
+.cdoc .cr-tabela--lanc { font-size: 8.8pt; }
+.cdoc .cr-tabela tbody.cr-grupo { break-inside: avoid; page-break-inside: avoid; }
+.cdoc .cr-tabela tr.cr-pag td { font-size: 8.2pt; color: #5d574b; border-bottom-style: dotted; padding-top: .8mm; padding-bottom: .8mm; }
+.cdoc .cr-tabela tr.cr-pag td:nth-child(2) { padding-left: 4mm; }
+.cdoc .cr-tabela tr.cr-pag td:nth-child(6) { color: #1d1b17; }

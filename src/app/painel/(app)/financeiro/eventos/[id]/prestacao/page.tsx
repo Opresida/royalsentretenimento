@@ -6,6 +6,7 @@ import { fontesDoEvento, STATUS_EVENTO } from '@/lib/financeiro/calculo';
 import { lerEvento, sociosDaRoyals } from '@/lib/financeiro/dados';
 import { linhasPagar, taxaTexto, totalADistribuir } from '@/components/financeiro/Fechamento';
 import { dataCurta, dataLonga, detalheUnidade, pct, reais } from '@/lib/financeiro/dinheiro';
+import { ehParcial, pagoDe, saldoDe, situacaoDe } from '@/lib/financeiro/pagamentos';
 
 export const metadata = { title: 'Prestação de contas' };
 
@@ -73,9 +74,13 @@ export default async function Prestacao({ params }: { params: Promise<{ id: stri
           <h2>{t === 'receita' ? 'Receitas' : 'Custos'}</h2>
           <table>
             <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Situação</th><th>Comprov.</th><th className="n">Valor</th></tr></thead>
-            <tbody>{tabela(t).map((l) => (
-              <tr key={l.id}><td>{dataCurta(l.data)}</td><td>{l.descricao}{detalheUnidade(l) ? ` · ${detalheUnidade(l)}` : ''}</td><td>{l.categoria}</td><td>{l.quitado ? (t === 'custo' ? 'Pago' : 'Recebido') : t === 'custo' ? 'A pagar' : 'A receber'}</td><td>{l.comprovanteId ? (l.comprovantesExtras?.length ? `${l.comprovantesExtras.length + 1}` : 'sim') : '—'}</td><td className="n">{reais(l.valor)}</td></tr>
-            ))}</tbody>
+            <tbody>{tabela(t).map((l) => [
+              <tr key={l.id}><td>{dataCurta(l.data)}</td><td>{l.descricao}{detalheUnidade(l) ? ` · ${detalheUnidade(l)}` : ''}</td><td>{l.categoria}</td><td>{situacaoDe(l)}{ehParcial(l) ? ` · falta ${reais(saldoDe(l))}` : ''}</td><td>{l.comprovanteId ? (l.comprovantesExtras?.length ? `${l.comprovantesExtras.length + 1}` : 'sim') : '—'}</td><td className="n">{reais(l.valor)}</td></tr>,
+              // sinal e parcelas (17/12/2026): cada pagamento numa linha embaixo do lançamento, e o saldo
+              ...l.pagamentos.map((p) => <tr key={`p${p.id}`} style={{ fontSize: 11 }}><td>{dataCurta(p.data)}</td><td style={{ paddingLeft: 18 }}>– {p.descricao}</td><td /><td>pago</td><td>{p.comprovanteId ? 'sim' : '—'}</td><td className="n">{reais(p.valor)}</td></tr>),
+              ...(l.pagamentos.length && saldoDe(l) > 0 ? [<tr key={`s${l.id}`} style={{ fontSize: 11 }}><td /><td style={{ paddingLeft: 18 }}>– Saldo a pagar</td><td /><td /><td /><td className="n">{reais(saldoDe(l))}</td></tr>] : []),
+            ])}</tbody>
+            <tfoot><tr><td colSpan={5}><b>Total</b> · {t === 'custo' ? 'pago' : 'recebido'} {reais(tabela(t).reduce((s2, l) => s2 + pagoDe(l), 0))} · {t === 'custo' ? 'a pagar' : 'a receber'} {reais(tabela(t).reduce((s2, l) => s2 + saldoDe(l), 0))}</td><td className="n"><b>{reais(tabela(t).reduce((s2, l) => s2 + l.valor, 0))}</b></td></tr></tfoot>
           </table>
         </div>
       ))}

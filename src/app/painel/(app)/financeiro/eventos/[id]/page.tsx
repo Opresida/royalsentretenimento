@@ -22,6 +22,7 @@ import { signatarioRoyals } from '@/lib/financeiro/bar';
 import { barManual, lerBar } from '@/lib/financeiro/bar-dados';
 import { AbaCustos } from '@/components/financeiro/AbaCustos';
 import { lerVisao } from '@/lib/financeiro/busca-custos';
+import { saldoDe } from '@/lib/financeiro/pagamentos';
 
 type Aba = 'resumo' | 'custos' | 'receitas' | 'bar' | 'ingressos' | 'promoters' | 'socios' | 'fechamento';
 const ABAS: [Aba, string][] = [['resumo', 'Resumo'], ['custos', 'Custos'], ['receitas', 'Receitas'], ['bar', 'Bar'], ['ingressos', 'Ingressos'], ['promoters', 'Promoters'], ['socios', 'Sócios'], ['fechamento', 'Fechamento']];
@@ -30,7 +31,7 @@ const ACOES: Record<string, string> = {
   evento_criado: 'criou o evento', evento_editado: 'editou o evento', lancamento_criado: 'lançou', lancamento_editado: 'alterou',
   lancamento_excluido: 'excluiu', socio_criado: 'adicionou o sócio', socio_editado: 'alterou o sócio', socio_excluido: 'removeu o sócio',
   link_revogar: 'revogou o link de', link_novo: 'gerou link novo para', link_reativar: 'reativou o link de', evento_fechado: 'fechou o evento',
-  evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', comissoes_fechadas: 'fechou as comissões:', comissoes_reabertas: 'reabriu as comissões:', comissao_paga: 'marcou paga a', comissao_paga_desfeita: 'desfez o pagamento da', alerta_comissao_resolvido: 'resolveu o alerta:', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de',
+  evento_reaberto: 'reabriu o evento', tickets_ligado: 'ligou as vendas da', tickets_desligado: 'desligou as vendas da', saldo_porta_recebido: 'marcou o saldo da porta recebido do pedido', saldo_porta_desfeito: 'desfez o saldo da porta do pedido', edicao_criada: 'criou a edição', comissoes_fechadas: 'fechou as comissões:', comissoes_reabertas: 'reabriu as comissões:', comissao_paga: 'marcou paga a', comissao_paga_desfeita: 'desfez o pagamento da', alerta_comissao_resolvido: 'resolveu o alerta:', lancamentos_importados: 'importou com IA', comprovante_mostrado: 'mostrou aos sócios o comprovante de', comprovante_ocultado: 'escondeu dos sócios o comprovante de', pagamento_registrado: 'registrou o pagamento', pagamento_removido: 'removeu o pagamento',
   bar_fornecedor: 'salvou o fornecedor do bar:', bar_itens: 'salvou', bar_precos: 'salvou os', bar_importado: 'importou', bar_pedido_emitido: 'gerou o', bar_pedido_cancelado: 'cancelou o', bar_entrega: 'registrou a', bar_devolucao: 'registrou a', bar_fechado: 'fechou o bar:', bar_reaberto: 'reabriu o', bar_pago: 'marcou o', bar_pago_desfeito: 'desfez o',
 };
 
@@ -79,7 +80,8 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
   const porCatRec = Object.entries(receitas.reduce<Record<string, number>>((a, l) => ({ ...a, [l.categoria]: (a[l.categoria] ?? 0) + l.valor }), {})).sort((a, b) => b[1] - a[1]);
   const maiorCat = Math.max(1, ...porCat.map((x) => x[1]));
   const temSocios = socios.length > 0;
-  const pendentes = lancs.filter((l) => !l.quitado);
+  // o que ainda falta pagar/receber: o SALDO de cada um (o sinal e as parcelas pagas já saíram)
+  const pendentes = lancs.filter((l) => saldoDe(l) > 0);
   const fontes = fontesDoEvento(lancs);
   const pessoas = aba === 'socios' && !fechado ? await pessoasConhecidas(ev.id) : [];
   // a Royals não usa link de sócio: os sócios da Royals (Equipe) acompanham tudo pelo login
@@ -255,7 +257,7 @@ export default async function PaginaEvento({ params, searchParams }: { params: P
               <div className="fin-bloco__cab"><h2 className="fin-h2">Quanto pagar a cada um</h2>{c.retornoBp !== null ? <span className={`fin-selo ${c.retornoBp >= 0 ? '' : 'fin-selo--ao_vivo'}`} style={{ color: c.retornoBp >= 0 ? 'var(--verde)' : undefined, borderColor: c.retornoBp >= 0 ? 'rgba(95,179,122,.5)' : undefined }}>Retorno {c.retornoBp >= 0 ? '+' : ''}{pct(c.retornoBp)}</span> : null}</div>
               {socios.length || c.taxa ? <QuantoPagar c={c} linhas={linhasPagar(c, socR)} socR={socR} /> : <p className="fin-vazio">Cadastre os sócios na aba Sócios para ver quanto pagar a cada um.</p>}
               {c.royalsRecebe ? <p className="fin-sub" style={{ marginTop: 14 }}>A parte da Royals ({reais(c.royalsRecebe)}) entra no Caixa Royals ao fechar o evento.</p> : null}
-              {pendentes.length ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 14 }}>{pendentes.length} {pendentes.length === 1 ? 'lançamento ainda está' : 'lançamentos ainda estão'} a pagar ou a receber · {reais(pendentes.reduce((s, l) => s + l.valor, 0))}</p> : null}
+              {pendentes.length ? <p className="fin-aviso fin-aviso--ambar" style={{ marginTop: 14 }}>{pendentes.length} {pendentes.length === 1 ? 'lançamento ainda está' : 'lançamentos ainda estão'} a pagar ou a receber · {reais(pendentes.reduce((s, l) => s + saldoDe(l), 0))}</p> : null}
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
                 <Link className="botao botao--secundario" href={`/painel/financeiro/eventos/${ev.id}/prestacao`} target="_blank">Gerar PDF</Link>
                 {!fechado ? (

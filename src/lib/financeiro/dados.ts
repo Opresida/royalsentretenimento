@@ -2,17 +2,37 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { getDb, schema } from '@/db';
 import { calcular, type Conta } from './calculo';
+import type { PagamentoParcial } from './pagamentos';
 
-const { finEventos, finLancamentos, finSocios, finHistorico, finAdmins } = schema;
+const { finEventos, finLancamentos, finSocios, finHistorico, finAdmins, finLancamentoPagamentos } = schema;
+
+// Pagamentos parciais (sinal e parcelas, 17/12/2026) agrupados por lançamento, na ordem da data. Sem ids = todos.
+async function pagamentosPorLancamento(ids?: number[]): Promise<Map<number, PagamentoParcial[]>> {
+  const mapa = new Map<number, PagamentoParcial[]>();
+  if (ids && !ids.length) return mapa;
+  const db = await getDb();
+  const cols = { id: finLancamentoPagamentos.id, lancamentoId: finLancamentoPagamentos.lancamentoId, valor: finLancamentoPagamentos.valor, data: finLancamentoPagamentos.data, descricao: finLancamentoPagamentos.descricao, comprovanteId: finLancamentoPagamentos.comprovanteId };
+  const base = db.select(cols).from(finLancamentoPagamentos);
+  const linhas = await (ids ? base.where(inArray(finLancamentoPagamentos.lancamentoId, ids)) : base).orderBy(asc(finLancamentoPagamentos.data), asc(finLancamentoPagamentos.id));
+  for (const { lancamentoId, ...p } of linhas) mapa.set(lancamentoId, [...(mapa.get(lancamentoId) ?? []), p]);
+  return mapa;
+}
+
+/** Junta a cada lançamento a lista dos pagamentos dele (vazia = segue o `quitado`). */
+export async function comPagamentos<T extends { id: number }>(lancs: T[], todos = false): Promise<(T & { pagamentos: PagamentoParcial[] })[]> {
+  const mapa = await pagamentosPorLancamento(todos ? undefined : lancs.map((l) => l.id));
+  return lancs.map((l) => ({ ...l, pagamentos: mapa.get(l.id) ?? [] }));
+}
 
 export async function listarEventos() {
   const db = await getDb();
-  const [eventos, lancs, socios] = await Promise.all([
+  const [eventos, lancsSemPag, socios] = await Promise.all([
     db.select().from(finEventos).orderBy(desc(finEventos.data), desc(finEventos.id)),
-    db.select({ eventoId: finLancamentos.eventoId, tipo: finLancamentos.tipo, valor: finLancamentos.valor, quitado: finLancamentos.quitado })
+    db.select({ id: finLancamentos.id, eventoId: finLancamentos.eventoId, tipo: finLancamentos.tipo, valor: finLancamentos.valor, quitado: finLancamentos.quitado })
       .from(finLancamentos).where(isNotNull(finLancamentos.eventoId)),
     db.select().from(finSocios),
   ]);
+  const lancs = await comPagamentos(lancsSemPag, true);
   return eventos.map((e) => {
     const conta = calcular(e, lancs.filter((l) => l.eventoId === e.id), socios.filter((s) => s.eventoId === e.id));
     return { ...e, conta, nSocios: socios.filter((s) => s.eventoId === e.id).length };
@@ -21,20 +41,21 @@ export async function listarEventos() {
 
 export async function lancamentosDoCaixa() {
   const db = await getDb();
-  return db.select().from(finLancamentos).where(isNull(finLancamentos.eventoId)).orderBy(desc(finLancamentos.data), desc(finLancamentos.id));
+  return comPagamentos(await db.select().from(finLancamentos).where(isNull(finLancamentos.eventoId)).orderBy(desc(finLancamentos.data), desc(finLancamentos.id)));
 }
 
 export async function lerEvento(id: number) {
   const db = await getDb();
   const [ev] = await db.select().from(finEventos).where(eq(finEventos.id, id)).limit(1);
   if (!ev) return null;
-  const [lancs, socios, historico] = await Promise.all([
+  const [lancsSemPag, socios, historico] = await Promise.all([
     db.select().from(finLancamentos).where(eq(finLancamentos.eventoId, id)).orderBy(desc(finLancamentos.data), desc(finLancamentos.id)),
     db.select().from(finSocios).where(eq(finSocios.eventoId, id)).orderBy(desc(finSocios.cotaBp), asc(finSocios.id)),
     db.select({ id: finHistorico.id, acao: finHistorico.acao, detalhe: finHistorico.detalhe, em: finHistorico.em, admin: finAdmins.nome })
       .from(finHistorico).leftJoin(finAdmins, eq(finAdmins.id, finHistorico.adminId))
       .where(eq(finHistorico.eventoId, id)).orderBy(desc(finHistorico.id)).limit(30),
   ]);
+  const lancs = await comPagamentos(lancsSemPag);
   const conta: Conta = calcular(ev, lancs, socios);
   return { ev, lancs, socios, historico, conta };
 }
@@ -48,7 +69,12 @@ export async function lerLancamento(id: number) {
   const achados = ids.length ? await db.select({ id: schema.finComprovantes.id, nome: schema.finComprovantes.nome, mime: schema.finComprovantes.mime, tamanho: schema.finComprovantes.tamanho })
     .from(schema.finComprovantes).where(inArray(schema.finComprovantes.id, ids)) : [];
   const comprovantes = ids.map((i) => achados.find((c) => c.id === i)).filter((c): c is (typeof achados)[number] => !!c);
-  return { l, comprovantes };
+  const [comPag] = await comPagamentos([l]);
+  // nome do comprovante de cada pagamento (o formulário mostra "ver" com o nome do arquivo)
+  const idsPag = comPag.pagamentos.map((p) => p.comprovanteId).filter((x): x is number => !!x);
+  const nomesPag = idsPag.length ? await db.select({ id: schema.finComprovantes.id, nome: schema.finComprovantes.nome }).from(schema.finComprovantes).where(inArray(schema.finComprovantes.id, idsPag)) : [];
+  const pagamentos = comPag.pagamentos.map((p) => ({ ...p, comprovanteNome: nomesPag.find((c) => c.id === p.comprovanteId)?.nome ?? null }));
+  return { l, comprovantes, pagamentos };
 }
 
 export async function socioPorToken(token: string) {

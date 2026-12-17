@@ -9,8 +9,9 @@ import { CATEGORIAS, calcular } from '@/lib/financeiro/calculo';
 import { ehCsv, ErroImportar, lerComIA, MAX_IMPORTAR, TIPOS_ACEITOS, type Leitura } from '@/lib/financeiro/importar';
 import { hojeManaus, lerNumero, lerPct, lerReais, reais, totalUnidade } from '@/lib/financeiro/dinheiro';
 import { nomeEdicao } from '@/lib/financeiro/serie';
+import { proximaDescricao } from '@/lib/financeiro/pagamentos';
 
-const { finAdmins, finEventos, finLancamentos, finSocios, finComprovantes, finHistorico } = schema;
+const { finAdmins, finEventos, finLancamentos, finSocios, finComprovantes, finHistorico, finLancamentoPagamentos } = schema;
 export type Estado = { erro?: string; ok?: string } | null;
 
 const txt = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -18,6 +19,16 @@ const dataOk = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const MAX_ARQUIVO = 4 * 1024 * 1024;
 const MAX_ENVIO = 4 * 1024 * 1024; // vários comprovantes no mesmo envio: a Vercel recusa corpo acima de ~4,5 MB
 const MAX_COMPROVANTES = 10;
+const MAX_PAGAMENTOS = 30; // sinal + parcelas de um lançamento
+const TIPO_ARQ = /^image\/(jpeg|png|webp|heic|heif|gif)$|^application\/pdf$/;
+
+// comprovantes dos pagamentos parciais (sinal/parcelas) de lançamentos: nunca são divididos, apagam junto
+async function comprovantesDosPagamentos(lancIds: number[]): Promise<number[]> {
+  if (!lancIds.length) return [];
+  const db = await getDb();
+  const r = await db.select({ c: finLancamentoPagamentos.comprovanteId }).from(finLancamentoPagamentos).where(inArray(finLancamentoPagamentos.lancamentoId, lancIds));
+  return r.map((x) => x.c).filter((x): x is number => !!x);
+}
 
 async function registrar(admin: Admin, eventoId: number | null, acao: string, detalhe?: unknown) {
   const db = await getDb();
@@ -104,8 +115,10 @@ export async function excluirEvento(f: FormData) {
   const id = Number(txt(f, 'id'));
   if (txt(f, 'confirmar').toUpperCase() !== 'EXCLUIR') redirect(`/painel/financeiro/eventos/${id}/editar?erro=confirmar`);
   const db = await getDb();
-  const comps = (await db.select({ c: finLancamentos.comprovanteId, e: finLancamentos.comprovantesExtras }).from(finLancamentos).where(eq(finLancamentos.eventoId, id))).flatMap((x) => [x.c, ...(x.e ?? [])]).filter((x): x is number => !!x);
-  const compsUnicos = [...new Set(comps)];
+  const lancsEv = await db.select({ id: finLancamentos.id, c: finLancamentos.comprovanteId, e: finLancamentos.comprovantesExtras }).from(finLancamentos).where(eq(finLancamentos.eventoId, id));
+  const comps = lancsEv.flatMap((x) => [x.c, ...(x.e ?? [])]).filter((x): x is number => !!x);
+  // + os comprovantes do sinal/parcelas (os pagamentos em si vão junto com o lançamento, cascade)
+  const compsUnicos = [...new Set([...comps, ...(await comprovantesDosPagamentos(lancsEv.map((x) => x.id)))])];
   await db.delete(finLancamentos).where(eq(finLancamentos.origemEventoId, id));
   await db.delete(finEventos).where(eq(finEventos.id, id)); // lançamentos e sócios vão junto (cascade)
   if (compsUnicos.length) await db.delete(finComprovantes).where(inArray(finComprovantes.id, compsUnicos));
@@ -162,6 +175,45 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
     if (!/^image\/(jpeg|png|webp|heic|heif|gif)$|^application\/pdf$/.test(a.type)) return { erro: `"${a.name}" precisa ser foto (JPG, PNG, WEBP, HEIC) ou PDF.` };
   }
   if (novos.reduce((t, a) => t + a.size, 0) > MAX_ENVIO) return { erro: 'Os comprovantes juntos passam de 4 MB. Salve com parte deles e adicione o resto editando o lançamento.' };
+
+  // ——— Pagamentos parciais: sinal e parcelas (pedido do Humberto em 17/12/2026) ———
+  // O lançamento guarda o TOTAL; cada pagamento é o que já saiu. Os novos chegam como pag_<k>_valor/_data/_desc/_arq
+  // (as chaves em "pagNovos"); para tirar um que já existe, "removerPagamento=<id>". Tudo validado antes de gravar.
+  const pagAtuais = id ? await db.select().from(finLancamentoPagamentos).where(eq(finLancamentoPagamentos.lancamentoId, id)) : [];
+  const removerPag = new Set(f.getAll('removerPagamento').map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0));
+  const pagFicam = pagAtuais.filter((p) => !removerPag.has(p.id));
+  const pagSaem = pagAtuais.filter((p) => removerPag.has(p.id));
+  const pagNovos: { valor: number; data: string; descricao: string; arquivo: File | null }[] = [];
+  for (const k of txt(f, 'pagNovos').split(',').map((x) => x.trim()).filter((x) => /^\d{1,6}$/.test(x))) {
+    const valorTxt = txt(f, `pag_${k}_valor`);
+    const desc = txt(f, `pag_${k}_desc`).slice(0, 60);
+    const arq = f.get(`pag_${k}_arq`);
+    const arquivo = arq instanceof File && arq.size > 0 ? arq : null;
+    if (!valorTxt && !desc && !arquivo) continue; // linha deixada em branco
+    const v = lerReais(valorTxt);
+    const dt = txt(f, `pag_${k}_data`) || hojeManaus();
+    if (!Number.isFinite(v) || v <= 0) return { erro: 'Informe o valor de cada pagamento (maior que zero).' };
+    if (!dataOk(dt)) return { erro: 'Data do pagamento inválida.' };
+    if (arquivo && arquivo.size > MAX_ARQUIVO) return { erro: `O comprovante "${arquivo.name}" passa de 4 MB. Mande uma foto ou um PDF menor.` };
+    if (arquivo && !TIPO_ARQ.test(arquivo.type)) return { erro: `"${arquivo.name}" precisa ser foto (JPG, PNG, WEBP, HEIC) ou PDF.` };
+    pagNovos.push({ valor: v, data: dt, descricao: desc || proximaDescricao(pagFicam.length + pagNovos.length), arquivo });
+  }
+  const comPag = pagFicam.length + pagNovos.length > 0;
+  if (comPag && tipo !== 'custo') return { erro: 'Sinal e parcelas são só para custos. Remova os pagamentos antes de mudar para receita.' };
+  if (pagFicam.length + pagNovos.length > MAX_PAGAMENTOS) return { erro: `Até ${MAX_PAGAMENTOS} pagamentos por lançamento.` };
+  if (novos.reduce((t, a) => t + a.size, 0) + pagNovos.reduce((t, p) => t + (p.arquivo?.size ?? 0), 0) > MAX_ENVIO) return { erro: 'Os comprovantes juntos (do lançamento e dos pagamentos) passam de 4 MB. Salve com parte deles e adicione o resto editando o lançamento.' };
+  const somaPag = pagFicam.reduce((t, p) => t + p.valor, 0) + pagNovos.reduce((t, p) => t + p.valor, 0);
+  if (somaPag > valor) return { erro: `Os pagamentos somam ${reais(somaPag)} e passam do total do lançamento (${reais(valor)}). Confira os valores.` };
+  // Situação com pagamentos: derivada. Soma = total → pago. Marcou "Pago" com saldo → registra o pagamento do saldo
+  // (hoje, "Saldo (quitação)"), para o histórico mostrar quando e quanto saiu. Senão, segue a pagar (parcial).
+  let quitadoFinal = quitado;
+  let quitacao = 0;
+  if (comPag) {
+    if (somaPag >= valor) quitadoFinal = true;
+    else if (quitado) { quitacao = valor - somaPag; quitadoFinal = true; }
+    else quitadoFinal = false;
+  }
+
   const remover = new Set(f.getAll('removerComprovante').map((v) => Number(v)).filter((n) => Number.isInteger(n) && n > 0));
   const atuais = [anterior?.comprovanteId ?? null, ...(anterior?.comprovantesExtras ?? [])].filter((x): x is number => !!x);
   const ficam = atuais.filter((c) => !remover.has(c));
@@ -174,13 +226,34 @@ export async function salvarLancamento(_: Estado, f: FormData): Promise<Estado> 
   const comprovanteId = ficam[0] ?? null;
   const comprovantesExtras = ficam.slice(1);
 
-  const valores = { eventoId, tipo, descricao, categoria, valor, quantidade, valorUnitario, quitado, data, vencimento: quitado ? null : vencimento, comprovanteId, comprovantesExtras, mostrarAoSocio, atualizadoEm: new Date() };
+  const valores = { eventoId, tipo, descricao, categoria, valor, quantidade, valorUnitario, quitado: quitadoFinal, data, vencimento: quitadoFinal ? null : vencimento, comprovanteId, comprovantesExtras, mostrarAoSocio, atualizadoEm: new Date() };
+  let lancId: number;
   if (id) {
+    lancId = id;
     await db.update(finLancamentos).set(valores).where(eq(finLancamentos.id, id));
     await registrar(admin, eventoId, 'lancamento_editado', { id, descricao, de: anterior ? reais(anterior.valor) : null, para: reais(valor), tipo });
   } else {
     const [n] = await db.insert(finLancamentos).values({ ...valores, criadoPor: admin.id }).returning({ id: finLancamentos.id });
+    lancId = n.id;
     await registrar(admin, eventoId, 'lancamento_criado', { id: n.id, descricao, valor: reais(valor), tipo });
+  }
+  // pagamentos parciais: tira os marcados (e os comprovantes deles), grava os novos e, se for o caso, a quitação do saldo
+  if (pagSaem.length) {
+    await db.delete(finLancamentoPagamentos).where(inArray(finLancamentoPagamentos.id, pagSaem.map((p) => p.id)));
+    const compsSaem = pagSaem.map((p) => p.comprovanteId).filter((x): x is number => !!x);
+    if (compsSaem.length) await db.delete(finComprovantes).where(inArray(finComprovantes.id, compsSaem));
+    for (const p of pagSaem) await registrar(admin, eventoId, 'pagamento_removido', { id: lancId, descricao: `${p.descricao} de ${descricao}`, valor: reais(p.valor) });
+  }
+  const aGravar = [...pagNovos, ...(quitacao ? [{ valor: quitacao, data: hojeManaus(), descricao: 'Saldo (quitação)', arquivo: null }] : [])];
+  for (const p of aGravar) {
+    let compPag: number | null = null;
+    if (p.arquivo) {
+      const dados = Buffer.from(await p.arquivo.arrayBuffer()).toString('base64');
+      const [c] = await db.insert(finComprovantes).values({ nome: p.arquivo.name || 'comprovante', mime: p.arquivo.type, tamanho: p.arquivo.size, dados }).returning({ id: finComprovantes.id });
+      compPag = c.id;
+    }
+    await db.insert(finLancamentoPagamentos).values({ lancamentoId: lancId, valor: p.valor, data: p.data, descricao: p.descricao, comprovanteId: compPag, criadoPor: admin.id });
+    await registrar(admin, eventoId, 'pagamento_registrado', { id: lancId, descricao: `${p.descricao} de ${descricao}`, valor: reais(p.valor), data: p.data });
   }
   // o 1º comprovante pode ter vindo de uma importação (dividido com outros lançamentos): só apaga se ninguém mais usa
   for (const c of removidos) await apagarComprovanteSeSolto(c, id ?? undefined);
@@ -200,9 +273,11 @@ export async function excluirLancamento(f: FormData) {
   if (l.origem === 'promoters') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=promoters#fechamento`);
   if (l.origem === 'bonus') redirect('/painel/bonus?aba=historico');
   if (l.origem === 'bar_consignado') redirect(`/painel/financeiro/eventos/${l.eventoId}?aba=bar#fechamento-bar`);
-  await db.delete(finLancamentos).where(eq(finLancamentos.id, id));
+  const compsPag = await comprovantesDosPagamentos([id]);
+  await db.delete(finLancamentos).where(eq(finLancamentos.id, id)); // os pagamentos parciais vão junto (cascade)
   await apagarComprovanteSeSolto(l.comprovanteId);
   if (l.comprovantesExtras?.length) await db.delete(finComprovantes).where(inArray(finComprovantes.id, l.comprovantesExtras));
+  if (compsPag.length) await db.delete(finComprovantes).where(inArray(finComprovantes.id, compsPag));
   await registrar(admin, l.eventoId, 'lancamento_excluido', { id, descricao: l.descricao, valor: reais(l.valor), tipo: l.tipo });
   atualizar(l.eventoId);
   redirect(l.eventoId ? `/painel/financeiro/eventos/${l.eventoId}?aba=${l.tipo === 'receita' ? 'receitas' : 'custos'}` : '/painel/financeiro');

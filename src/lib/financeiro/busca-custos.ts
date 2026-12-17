@@ -1,10 +1,12 @@
 // Busca e agrupamento dos lançamentos da aba Custos (pedido do Humberto em 05/12/2026). Funções puras: a aba (no
 // navegador) e o relatório timbrado em PDF (no servidor) usam as MESMAS, então a tela e o papel mostram o mesmo número.
 import { dataCurta, detalheUnidade, reais } from './dinheiro';
+import { ehParcial, pagoDe, pagoFalta, saldoDe, situacaoDe } from './pagamentos';
 
 type Lanc = {
   descricao: string; categoria: string; valor: number; data: string; quitado: boolean; tipo: string;
   vencimento?: string | null; quantidade?: string | null; valorUnitario?: string | null;
+  pagamentos?: { valor: number; descricao: string }[] | null; // sinal e parcelas (17/12/2026)
 };
 
 export type VisaoCustos = 'lancamentos' | 'categorias';
@@ -13,7 +15,8 @@ export const lerVisao = (v: string | null | undefined): VisaoCustos => (v === 'c
 // sem acento, minúsculo e espaços normais (o R$ formatado usa espaço fino)
 export const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[\s\u00a0\u202f]+/g, ' ').trim();
 
-export const situacao = (l: Lanc) => (l.tipo === 'custo' ? (l.quitado ? 'Pago' : 'A pagar') : l.quitado ? 'Recebido' : 'A receber');
+// "Pago" · "A pagar" · "Parcial" (sinal/parcelas pagos, falta o saldo) · "Recebido" · "A receber"
+export const situacao = (l: Lanc) => situacaoDe(l);
 
 // Texto em que a busca procura: descrição (onde vai o fornecedor), categoria, valor em vários formatos, data e situação.
 function textoBusca(l: Lanc): string {
@@ -21,6 +24,7 @@ function textoBusca(l: Lanc): string {
   return semAcento([
     l.descricao, l.categoria, detalheUnidade(l) ?? '', reais(l.valor), v, v.replace('.', ','), dataCurta(l.data), dataCurta(l.data).replace('.', '/'),
     situacao(l), l.vencimento ? `vence ${dataCurta(l.vencimento)}` : '',
+    ehParcial(l) ? `a pagar ${pagoFalta(l)}` : '', ...(l.pagamentos ?? []).map((p) => p.descricao),
   ].join(' | '));
 }
 
@@ -38,7 +42,7 @@ export function porCategoria(lancs: Lanc[]): { linhas: LinhaCategoria[]; total: 
   for (const l of lancs) {
     const c = m.get(l.categoria) ?? { categoria: l.categoria, total: 0, n: 0, pago: 0, aPagar: 0, bp: 0 };
     c.total += l.valor; c.n += 1;
-    if (l.quitado) c.pago += l.valor; else c.aPagar += l.valor;
+    c.pago += pagoDe(l); c.aPagar += saldoDe(l); // parcial: o sinal entra no pago, o saldo no a pagar
     m.set(l.categoria, c);
   }
   const total = lancs.reduce((s, l) => s + l.valor, 0);
